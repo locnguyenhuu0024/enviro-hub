@@ -1,0 +1,88 @@
+{
+  "@@locale": "en",
+  "appName": "EnviroHub",
+  "overview": "Overview",
+  "settings": "Settings",
+  "serverUrl": "Server URL",
+  "token": "API token",
+  "remember": "Remember on this device",
+  "rememberWarning": "Scripts on this site can read a remembered token.",
+  "publicHttp": "Use HTTPS for public servers.",
+  "invalidUrl": "Enter a valid HTTP or HTTPS server URL.",
+  "invalidToken": "Enter the API token.",
+  "testConnection": "Test connection",
+  "connectionOk": "Connection successful",
+  "connectionFailed": "Could not connect to the server.",
+  "serverVersion": "Server version {value}",
+  "@serverVersion": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "save": "Save",
+  "saved": "Settings saved",
+  "storageFailed": "Could not access settings storage.",
+  "authRejected": "The API token was rejected.",
+  "theme": "Appearance",
+  "systemTheme": "System",
+  "lightTheme": "Light",
+  "darkTheme": "Dark",
+  "loading": "Loading",
+  "retry": "Retry",
+  "empty": "No data to display.",
+  "requestFailed": "The request failed.",
+  "requestStatus": "Request failed ({value}).",
+  "@requestStatus": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "previousData": "Showing previous data",
+  "online": "Online",
+  "stale": "Stale",
+  "offline": "Offline",
+  "lastKnown": "Last known",
+  "sensorError": "Sensor error",
+  "outOfRange": "Out of range",
+  "uncertain": "Uncertain",
+  "unsynced": "Unsynced clock",
+  "deviceHealth": "Device health",
+  "yes": "Yes",
+  "no": "No",
+  "secondsAgo": "{value} s ago",
+  "@secondsAgo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "minutesAgo": "{value} min ago",
+  "@minutesAgo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "hoursAgo": "{value} h ago",
+  "@hoursAgo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "signalStrength": "Signal strength {value} of 4 bars",
+  "@signalStrength": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  }
+}
