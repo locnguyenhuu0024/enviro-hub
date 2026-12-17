@@ -1,0 +1,393 @@
+{
+  "schema_version": 1,
+  "verified_on": "2026-11-18",
+  "openai_sources": [
+    "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+    "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+    "https://developers.openai.com/api/docs/guides/reasoning",
+    "https://platform.claude.com/docs/en/models/opus-5-5/overview"
+  ],
+  "policy_authority": "OptCodexRules v1.5.2: dual-model E0–E5 defaults under routing contract v3",
+  "models": {
+    "gpt-6-luna": {
+      "type": "legacy_reasoning_candidate",
+      "best_for": [
+        "mechanical",
+        "bounded low-entropy code"
+      ],
+      "api_usd_per_million": {
+        "input": 0.1,
+        "output": 0.5
+      }
+    },
+    "gpt-6.1-terra": {
+      "type": "implementation_executor",
+      "best_for": [
+        "frontend visual assessment",
+        "UI interaction",
+        "scoped code reviews",
+        "computer use"
+      ],
+      "api_usd_per_million": {
+        "input": 1,
+        "output": 5
+      }
+    },
+    "gpt-6.1-sol": {
+      "type": "optional_external_planning_advisor",
+      "best_for": [
+        "complex backend architecture analysis",
+        "cross-domain reasoning",
+        "challenging debugging"
+      ],
+      "api_usd_per_million": {
+        "input": 2,
+        "output": 10
+      }
+    },
+    "gpt-6-astra": {
+      "type": "exception",
+      "best_for": [
+        "highest complexity",
+        "exceptional deep analysis"
+      ],
+      "api_usd_per_million": {
+        "input": 10,
+        "output": 50
+      }
+    },
+    "gpt-6.2-sol": {
+      "type": "implementation_executor",
+      "best_for": [
+        "context-aware coding",
+        "multi-file integration",
+        "bounded complex implementation",
+        "hard debugging"
+      ],
+      "api_usd_per_million": {
+        "input": 2,
+        "output": 10
+      }
+    },
+    "claude-opus-5-5": {
+      "type": "coordinator_and_default_planning_advisor",
+      "best_for": [
+        "continuous in-session requirements analysis",
+        "repository-grounded planning",
+        "workstream fan-in and canonical SPEC/PLAN/TASK"
+      ],
+      "runtime_binding": "USER_SELECTED_NOT_ENFORCED"
+    }
+  },
+  "profiles": {
+    "backend": {
+      "optcodex": "company|personal",
+      "executor": {
+        "E0": {
+          "model": "gpt-6.1-terra",
+          "effort": "low"
+        },
+        "E1": {
+          "model": "gpt-6.1-terra",
+          "effort": "medium"
+        },
+        "E2": {
+          "model": "gpt-6.2-sol",
+          "effort": "low"
+        },
+        "E3": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "E4": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "E5": {
+          "model": "gpt-6.2-sol",
+          "effort": "xhigh"
+        }
+      },
+      "advisory_candidates": [
+        "claude-opus-5-5"
+      ],
+      "allowlisted_nondefault_routes": {
+        "E0": [],
+        "E1": [
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "low"
+          }
+        ],
+        "E2": [
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "medium"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "high"
+          }
+        ],
+        "E3": [
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "low"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "xhigh"
+          }
+        ],
+        "E4": [
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "medium"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "xhigh"
+          }
+        ],
+        "E5": [
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "high"
+          },
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "max"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "max"
+          }
+        ]
+      },
+      "optional_external_advisory_candidates": [
+        "gpt-6.1-sol"
+      ]
+    },
+    "web": {
+      "optcodex": "frontend-company|frontend-personal",
+      "executor": {
+        "E0": {
+          "model": "gpt-6.1-terra",
+          "effort": "low"
+        },
+        "E1": {
+          "model": "gpt-6.1-terra",
+          "effort": "medium"
+        },
+        "E2": {
+          "model": "gpt-6.2-sol",
+          "effort": "low"
+        },
+        "E3": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "E4": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "E5": {
+          "model": "gpt-6.2-sol",
+          "effort": "xhigh"
+        }
+      },
+      "advisory_candidates": [
+        "claude-opus-5-5"
+      ],
+      "allowlisted_nondefault_routes": {
+        "E0": [],
+        "E1": [
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "low"
+          }
+        ],
+        "E2": [
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "medium"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "high"
+          }
+        ],
+        "E3": [
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "low"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "xhigh"
+          }
+        ],
+        "E4": [
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "medium"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "xhigh"
+          }
+        ],
+        "E5": [
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "high"
+          },
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "max"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "max"
+          }
+        ]
+      },
+      "optional_external_advisory_candidates": [
+        "gpt-6.1-sol"
+      ]
+    },
+    "mobile": {
+      "optcodex": "company|personal plus CCB mobile overlay",
+      "executor": {
+        "E0": {
+          "model": "gpt-6.1-terra",
+          "effort": "low"
+        },
+        "E1": {
+          "model": "gpt-6.1-terra",
+          "effort": "medium"
+        },
+        "E2": {
+          "model": "gpt-6.2-sol",
+          "effort": "low"
+        },
+        "E3": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "E4": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "E5": {
+          "model": "gpt-6.2-sol",
+          "effort": "xhigh"
+        }
+      },
+      "advisory_candidates": [
+        "claude-opus-5-5"
+      ],
+      "allowlisted_nondefault_routes": {
+        "E0": [],
+        "E1": [
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "low"
+          }
+        ],
+        "E2": [
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "medium"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "high"
+          }
+        ],
+        "E3": [
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "low"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "xhigh"
+          }
+        ],
+        "E4": [
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "medium"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "xhigh"
+          }
+        ],
+        "E5": [
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "high"
+          },
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "max"
+          },
+          {
+            "model": "gpt-6.1-terra",
+            "effort": "max"
+          }
+        ]
+      },
+      "optional_external_advisory_candidates": [
+        "gpt-6.1-sol"
+      ]
+    }
+  },
+  "selection_rules": [
+    "v3 E0–E5: Terra low, Terra medium, Sol low, Sol medium, Sol high, Sol xhigh; classify by implementation entropy, not file count or S/M/L tier.",
+    "Legacy v2 TASK/job manifests require fresh classification and approval against the v3 policy; do not relabel silently.",
+    "Only allowlisted task-approved route_overrides with matching CLI IDs; unavailable model or effort fails BLOCKED_ROUTE, no fallback or inherited parent route.",
+    "E5 Sol xhigh is exceptional; Sol max and Terra high/xhigh/max only for separately authorized A/B or exceptional routes, not default.",
+    "Claude Opus 5.5 Medium is the user-selected coordinator, default in-session planning advisor, canonical SPEC/PLAN/TASK owner and independent post-execution auditor. Native Claude reasoning children are preferred for mandatory fan-out; GPT-6.1 Sol Medium is explicit opt-in external advisory only. Neither advisor pass nor any proposal authorizes executor dispatch."
+  ],
+  "planning_pilot": {
+    "orchestrator": {
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "selected_in": "Claude Code Desktop",
+      "runtime_binding": "USER_SELECTED_NOT_ENFORCED"
+    },
+    "advisor": {
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "transport": "same Claude Code session; native Claude reasoning children where multi-workstream fan-out is mandatory and available",
+      "runtime_binding": "USER_SELECTED_NOT_ENFORCED",
+      "workstreams": [
+        "backend",
+        "web",
+        "mobile",
+        "cross_layer"
+      ],
+      "output": "advisory phase with evidence, assumptions, risks, contracts and suggested tasks; coordinator owns canonical SPEC/PLAN/TASK",
+      "data_sharing": "use the existing Claude Code project access boundary; do not forward project material to a different provider by default"
+    },
+    "spec_plan_tasks_owner": "Claude Opus 5.5 Medium",
+    "auditor": "Claude Opus 5.5 Medium",
+    "default_executor": "E0 Terra low; E1 Terra medium; E2 Sol low; E3 Sol medium; E4 Sol high; E5 Sol xhigh",
+    "optional_executor": "Approved allowlisted nondefault routes only",
+    "optional_external_advisor": {
+      "provider": "openai",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "transport": "codex exec isolated read-only via /ccb-sol-plan",
+      "activation": "EXPLICIT_USER_REQUEST_ONLY",
+      "output": "non-canonical structured planning proposal",
+      "data_sharing": "only separately approved non-protected packets with a matching approval ID"
+    }
+  },
+  "routing_source": "docs/agents/framework/EXECUTOR_ROUTING_POLICY.json contract v3 (installed upstream, dynamically validated)"
+}

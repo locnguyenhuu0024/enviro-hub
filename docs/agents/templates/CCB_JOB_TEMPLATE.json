@@ -1,0 +1,32 @@
+{
+  "task_id": "T01",
+  "approved_plan_id": "YYYY-MM-DD-feature-v1",
+  "task_file": "tasks/task_01_feature.md",
+  "optcodex_variant": "company",
+  "optcodex_version": "1.5.2",
+  "baseline_version": "2.2.3",
+  "optcodex_source_revision": "2f48500a11ca8bbe3691e3ecd80e4d292d781cf0",
+  "agent_role": "implementation_executor",
+  "route_class": "E0",
+  "route_binding": "EXPLICIT",
+  "parent_route_inheritance": "FORBIDDEN",
+  "model": "gpt-6.1-terra",
+  "effort": "low",
+  "planning_fanout": {
+    "required": false,
+    "status": "EXCEPTION",
+    "required_workstreams": 1,
+    "collected_workstreams": 0,
+    "reason": "SINGLE_MATERIAL_WORKSTREAM"
+  },
+  "allowed_writes": [
+    "src/example.py",
+    "tests/test_example.py"
+  ],
+  "dependencies": [],
+  "timeout_seconds": 900,
+  "domain": "backend",
+  "terra_trial": null,
+  "route_override": null,
+  "coordinator_artifacts": []
+}
