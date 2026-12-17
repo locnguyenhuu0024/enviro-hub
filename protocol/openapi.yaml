@@ -114,6 +114,155 @@ paths:
             "application/problem+json":
               schema:
                 "$ref": "#/components/schemas/Problem"
+  "/api/v1/alert-rules":
+    get:
+      summary: "List alert rules"
+      parameters: [{"name":"node_id","in":"query","required":false,"schema":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{2,62}$","not":{"pattern":"^svc-"}}}]
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json": {"schema":{"$ref":"#/components/schemas/AlertRuleList"}}
+        "400": {"$ref":"#/components/responses/InvalidRequest"}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
+    post:
+      summary: "Create an alert rule"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AlertRuleInput"}}}}
+      responses:
+        "201":
+          description: "Created"
+          content:
+            "application/json": {"schema":{"$ref":"#/components/schemas/AlertRule"}}
+          headers:
+            Location: {"required":true,"schema":{"type":"string"},"description":"Relative URL of the created rule."}
+        "400": {"$ref":"#/components/responses/InvalidRequest"}
+        "409": {"$ref":"#/components/responses/Conflict"}
+        "413": {"$ref":"#/components/responses/ContentTooLarge"}
+        "415": {"$ref":"#/components/responses/UnsupportedMediaType"}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
+  "/api/v1/alert-rules/{rule_id}":
+    get:
+      summary: "Get an alert rule"
+      parameters: [{"name":"rule_id","in":"path","required":true,"schema":{"type":"integer","minimum":1,"format":"int64"}}]
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json": {"schema":{"$ref":"#/components/schemas/AlertRule"}}
+        "400": {"$ref":"#/components/responses/InvalidRequest"}
+        "404": {"$ref":"#/components/responses/NotFound"}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
+    put:
+      summary: "Replace an alert rule at the supplied version"
+      parameters: [{"name":"rule_id","in":"path","required":true,"schema":{"type":"integer","minimum":1,"format":"int64"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AlertRuleUpdate"}}}}
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json": {"schema":{"$ref":"#/components/schemas/AlertRule"}}
+        "400": {"$ref":"#/components/responses/InvalidRequest"}
+        "404": {"$ref":"#/components/responses/NotFound"}
+        "409": {"$ref":"#/components/responses/Conflict"}
+        "413": {"$ref":"#/components/responses/ContentTooLarge"}
+        "415": {"$ref":"#/components/responses/UnsupportedMediaType"}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
+    delete:
+      summary: "Delete a rule and resolve its firing events"
+      parameters: [{"name":"rule_id","in":"path","required":true,"schema":{"type":"integer","minimum":1,"format":"int64"}}]
+      responses:
+        "204":
+          description: "Deleted"
+        "400": {"$ref":"#/components/responses/InvalidRequest"}
+        "404": {"$ref":"#/components/responses/NotFound"}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
+  "/api/v1/alerts":
+    get:
+      summary: "List alerts by triggered_at descending, then ID descending"
+      parameters: [{"name":"state","in":"query","required":false,"schema":{"type":"string","enum":["firing","resolved","all"],"default":"all"}},{"name":"node_id","in":"query","required":false,"schema":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{2,62}$","not":{"pattern":"^svc-"}}},{"name":"rule_id","in":"query","required":false,"schema":{"type":"integer","minimum":1,"format":"int64"}},{"name":"from","in":"query","required":false,"schema":{"type":"string","format":"date-time","pattern":"Z$"},"description":"Inclusive triggered_at bound."},{"name":"to","in":"query","required":false,"schema":{"type":"string","format":"date-time","pattern":"Z$"},"description":"Exclusive triggered_at bound."},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":200,"default":50}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"},"description":"Opaque base64url keyset cursor."}]
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json": {"schema":{"$ref":"#/components/schemas/AlertPage"}}
+        "400": {"$ref":"#/components/responses/InvalidRequest"}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
+  "/api/v1/alerts/{id}":
+    get:
+      summary: "Get an alert"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","minimum":1,"format":"int64"}}]
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json": {"schema":{"$ref":"#/components/schemas/AlertEvent"}}
+        "400": {"$ref":"#/components/responses/InvalidRequest"}
+        "404": {"$ref":"#/components/responses/NotFound"}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
+  "/api/v1/alerts/{id}/ack":
+    post:
+      summary: "Acknowledge a firing alert"
+      description: "Already acknowledged and resolved events are returned unchanged."
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","minimum":1,"format":"int64"}}]
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json": {"schema":{"$ref":"#/components/schemas/AlertEvent"}}
+        "400": {"$ref":"#/components/responses/InvalidRequest"}
+        "404": {"$ref":"#/components/responses/NotFound"}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
+  "/api/v1/metrics":
+    get:
+      summary: "List the metric registry by key"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json": {"schema":{"$ref":"#/components/schemas/MetricList"}}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
+  "/api/v1/system":
+    get:
+      summary: "Get system information"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json": {"schema":{"$ref":"#/components/schemas/SystemInfo"}}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
+  "/api/v1/devices/{id}/series":
+    get:
+      summary: "Aggregate a numeric sensor series"
+      description: "The half-open range spans at most 31 days and 1000 epoch-aligned buckets. Empty buckets are omitted. An unknown sensor of a known device returns an empty list."
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}},{"name":"metric","in":"query","required":true,"schema":{"type":"string"},"description":"Numeric metric registry key."},{"name":"sensor_id","in":"query","required":true,"schema":{"type":"string","minLength":1}},{"name":"from","in":"query","required":false,"schema":{"type":"string","format":"date-time","pattern":"Z$"},"description":"Inclusive start. Defaults to 24 hours before the resolved end."},{"name":"to","in":"query","required":false,"schema":{"type":"string","format":"date-time","pattern":"Z$"},"description":"Exclusive end. Defaults to the current UTC time."},{"name":"bucket_sec","in":"query","required":true,"schema":{"type":"integer","minimum":60,"maximum":86400}}]
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json": {"schema":{"$ref":"#/components/schemas/SeriesResponse"}}
+        "400": {"$ref":"#/components/responses/InvalidRequest"}
+        "404": {"$ref":"#/components/responses/NotFound"}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
+  "/api/v1/notifications/telegram/test":
+    post:
+      summary: "Queue a Telegram test delivery"
+      responses:
+        "202":
+          description: "Queued"
+        "409": {"$ref":"#/components/responses/Conflict"}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "500": {"$ref":"#/components/responses/InternalError"}
   "/healthz":
     get:
       summary: "Check process liveness"
@@ -147,7 +296,198 @@ components:
     bearerAuth:
       type: "http"
       scheme: "bearer"
+  responses:
+    InvalidRequest:
+      description: "Invalid input or parameters"
+      content:
+        "application/problem+json": {"schema":{"$ref":"#/components/schemas/ValidationProblem"}}
+    Unauthorized:
+      description: "Missing or invalid bearer token"
+      content:
+        "application/problem+json": {"schema":{"$ref":"#/components/schemas/Problem"}}
+    NotFound:
+      description: "Unknown device, rule or alert"
+      content:
+        "application/problem+json": {"schema":{"$ref":"#/components/schemas/Problem"}}
+    Conflict:
+      description: "Version conflict, rule capacity reached, or Telegram unavailable"
+      content:
+        "application/problem+json": {"schema":{"$ref":"#/components/schemas/Problem"}}
+    ContentTooLarge:
+      description: "Request body exceeds 16 KiB"
+      content:
+        "application/problem+json": {"schema":{"$ref":"#/components/schemas/Problem"}}
+    UnsupportedMediaType:
+      description: "Request body must be application/json"
+      content:
+        "application/problem+json": {"schema":{"$ref":"#/components/schemas/Problem"}}
+    TooManyRequests:
+      description: "Too many requests"
+      content:
+        "application/problem+json": {"schema":{"$ref":"#/components/schemas/Problem"}}
+      headers:
+        Retry-After: {"schema":{"type":"integer","minimum":1},"description":"Seconds before retrying."}
+    InternalError:
+      description: "Request failed"
+      content:
+        "application/problem+json": {"schema":{"$ref":"#/components/schemas/Problem"}}
   schemas:
+    AlertCondition:
+      type: "object"
+      required: ["operator","threshold","duration_sec"]
+      properties:
+        operator: {"type":"string","enum":["gt","lt"]}
+        threshold: {"type":"number","format":"double"}
+        duration_sec: {"type":"integer","minimum":0,"maximum":604800}
+      additionalProperties: false
+    AlertRuleInput:
+      type: "object"
+      required: ["name","node_id","metric","operator","threshold","duration_sec","recovery"]
+      properties:
+        name: {"type":"string","minLength":1,"maxLength":100}
+        enabled: {"type":"boolean","default":true}
+        node_id: {"type":"string","pattern":"^[a-z0-9][a-z0-9-]{2,62}$","not":{"pattern":"^svc-"}}
+        sensor_id: {"type":["string","null"],"pattern":"^[a-z0-9_]{1,32}$"}
+        metric: {"type":"string"}
+        operator: {"type":"string","enum":["gt","lt"]}
+        threshold: {"type":"number","format":"double"}
+        duration_sec: {"type":"integer","minimum":0,"maximum":604800}
+        recovery: {"$ref":"#/components/schemas/AlertCondition"}
+        cooldown_sec: {"type":"integer","minimum":0,"maximum":86400,"default":600}
+        notify_telegram: {"type":"boolean","default":true}
+      additionalProperties: false
+      description: "Recovery uses the opposite operator. Its threshold is at or below the trigger for gt, or at or above the trigger for lt."
+    AlertRuleUpdate:
+      type: "object"
+      required: ["name","node_id","metric","operator","threshold","duration_sec","recovery","version"]
+      properties:
+        name: {"type":"string","minLength":1,"maxLength":100}
+        enabled: {"type":"boolean","default":true}
+        node_id: {"type":"string","pattern":"^[a-z0-9][a-z0-9-]{2,62}$","not":{"pattern":"^svc-"}}
+        sensor_id: {"type":["string","null"],"pattern":"^[a-z0-9_]{1,32}$"}
+        metric: {"type":"string"}
+        operator: {"type":"string","enum":["gt","lt"]}
+        threshold: {"type":"number","format":"double"}
+        duration_sec: {"type":"integer","minimum":0,"maximum":604800}
+        recovery: {"$ref":"#/components/schemas/AlertCondition"}
+        cooldown_sec: {"type":"integer","minimum":0,"maximum":86400,"default":600}
+        notify_telegram: {"type":"boolean","default":true}
+        version: {"type":"integer","minimum":1}
+      additionalProperties: false
+    AlertRule:
+      type: "object"
+      required: ["name","enabled","node_id","sensor_id","metric","operator","threshold","duration_sec","recovery","cooldown_sec","notify_telegram","id","version","created_at","updated_at","states"]
+      properties:
+        name: {"type":"string","minLength":1,"maxLength":100}
+        enabled: {"type":"boolean","default":true}
+        node_id: {"type":"string","pattern":"^[a-z0-9][a-z0-9-]{2,62}$","not":{"pattern":"^svc-"}}
+        sensor_id: {"type":["string","null"],"pattern":"^[a-z0-9_]{1,32}$"}
+        metric: {"type":"string"}
+        operator: {"type":"string","enum":["gt","lt"]}
+        threshold: {"type":"number","format":"double"}
+        duration_sec: {"type":"integer","minimum":0,"maximum":604800}
+        recovery: {"$ref":"#/components/schemas/AlertCondition"}
+        cooldown_sec: {"type":"integer","minimum":0,"maximum":86400,"default":600}
+        notify_telegram: {"type":"boolean","default":true}
+        id: {"type":"integer","minimum":1,"format":"int64"}
+        version: {"type":"integer","minimum":1}
+        created_at: {"type":"string","format":"date-time","pattern":"Z$"}
+        updated_at: {"type":"string","format":"date-time","pattern":"Z$"}
+        states: {"type":"array","items":{"$ref":"#/components/schemas/AlertState"}}
+    AlertRuleList:
+      type: "object"
+      required: ["items"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/AlertRule"}}
+    AlertState:
+      type: "object"
+      required: ["sensor_id","state","since","active_event_id","last_value","last_effective_at","updated_at"]
+      properties:
+        sensor_id: {"type":"string"}
+        state: {"type":"string","enum":["normal","pending","firing","recovering","no_data"]}
+        since: {"type":"string","format":"date-time","pattern":"Z$"}
+        active_event_id: {"type":["integer","null"],"minimum":1,"format":"int64"}
+        last_value: {"type":["number","null"],"format":"double"}
+        last_effective_at: {"type":["string","null"],"format":"date-time","pattern":"Z$"}
+        updated_at: {"type":"string","format":"date-time","pattern":"Z$"}
+    AlertEvent:
+      type: "object"
+      required: ["id","rule_id","rule_snapshot","node_id","sensor_id","metric","unit","state","triggered_at","trigger_value","trigger_effective_at","resolved_at","resolution","resolve_value","data_stale_since","acknowledged_at","revision"]
+      properties:
+        id: {"type":"integer","minimum":1,"format":"int64"}
+        rule_id: {"type":["integer","null"],"minimum":1,"format":"int64"}
+        rule_snapshot: {"type":"object"}
+        node_id: {"type":"string","pattern":"^[a-z0-9][a-z0-9-]{2,62}$","not":{"pattern":"^svc-"}}
+        sensor_id: {"type":"string"}
+        metric: {"type":"string"}
+        unit: {"type":"string"}
+        state: {"type":"string","enum":["firing","resolved"]}
+        triggered_at: {"type":"string","format":"date-time","pattern":"Z$"}
+        trigger_value: {"type":"number","format":"double"}
+        trigger_effective_at: {"type":"string","format":"date-time","pattern":"Z$"}
+        resolved_at: {"type":["string","null"],"format":"date-time","pattern":"Z$"}
+        resolution: {"type":["string","null"],"enum":["recovered","rule_disabled","rule_deleted","rule_changed","node_disabled",null]}
+        resolve_value: {"type":["number","null"],"format":"double"}
+        data_stale_since: {"type":["string","null"],"format":"date-time","pattern":"Z$"}
+        acknowledged_at: {"type":["string","null"],"format":"date-time","pattern":"Z$"}
+        revision: {"type":"integer","minimum":1}
+    AlertPage:
+      type: "object"
+      required: ["items","next_cursor"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/AlertEvent"}}
+        next_cursor: {"type":["string","null"]}
+    SeriesResponse:
+      type: "object"
+      required: ["node_id","metric","sensor_id","from","to","bucket_sec","items"]
+      properties:
+        node_id: {"type":"string","pattern":"^[a-z0-9][a-z0-9-]{2,62}$","not":{"pattern":"^svc-"}}
+        metric: {"type":"string"}
+        sensor_id: {"type":"string"}
+        from: {"type":"string","format":"date-time","pattern":"Z$"}
+        to: {"type":"string","format":"date-time","pattern":"Z$"}
+        bucket_sec: {"type":"integer","minimum":60,"maximum":86400}
+        items: {"type":"array","items":{"$ref":"#/components/schemas/SeriesBucket"}}
+    SeriesBucket:
+      type: "object"
+      required: ["bucket_start","count","min","max","avg","error_count"]
+      properties:
+        bucket_start: {"type":"string","format":"date-time","pattern":"Z$"}
+        count: {"type":"integer","minimum":0}
+        min: {"type":["number","null"],"format":"double"}
+        max: {"type":["number","null"],"format":"double"}
+        avg: {"type":["number","null"],"format":"double"}
+        error_count: {"type":"integer","minimum":0}
+      description: "Sensor errors contribute only to error_count. Aggregates are null if there are no numeric samples."
+    MetricType:
+      type: "object"
+      required: ["key","display_name","unit","data_type"]
+      properties:
+        key: {"type":"string"}
+        display_name: {"type":"string"}
+        unit: {"type":"string"}
+        data_type: {"type":"string","enum":["numeric","boolean","text"]}
+    MetricList:
+      type: "object"
+      required: ["items"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/MetricType"}}
+    SystemInfo:
+      type: "object"
+      required: ["version","telegram_configured","realtime_path"]
+      properties:
+        version: {"type":"string","default":"dev"}
+        telegram_configured: {"type":"boolean"}
+        realtime_path: {"const":"/api/v1/stream"}
+    ValidationProblem:
+      type: "object"
+      required: ["type","title","status","detail","errors"]
+      properties:
+        type: {"const":"about:blank"}
+        title: {"type":"string"}
+        status: {"const":400}
+        detail: {"type":"string"}
+        errors: {"type":"array","minItems":1,"items":{"type":"object","required":["field","message"],"properties":{"field":{"type":"string"},"message":{"type":"string"}}}}
     Liveness:
       type: "object"
       required: ["state","last_seen_at","stale_after_sec","offline_after_sec"]

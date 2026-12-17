@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
+
 	"testing"
 	"time"
 
@@ -208,5 +210,42 @@ func TestSeededAPI(t *testing.T) {
 	afterTick := getJSON[historyPage](t, handler, history)
 	if len(afterTick.Items) != 0 {
 		t.Fatalf("history starting just past a stored timestamp returned %d rows, want 0", len(afterTick.Items))
+	}
+}
+
+func TestTask06REDStaleVersion(t *testing.T) {
+	pool := apiTestDB(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, "INSERT INTO nodes (node_id) VALUES ('node-a')"); err != nil {
+		t.Fatal("provision test node failed")
+	}
+	metrics, err := registry.LoadMetrics()
+	if err != nil {
+		t.Fatal("load metrics failed")
+	}
+	handler := New(testToken, store.New(pool), metrics, pool.Ping, func() bool { return true })
+	created := task06Request(handler, "POST", "/api/v1/alert-rules", "application/json", validRuleBody)
+	location := created.Header().Get("Location")
+	if created.Code != 201 || location == "" {
+		t.Fatalf("create prerequisite returned HTTP %d, want 201 with Location", created.Code)
+	}
+	put := func(body string) int {
+		return task06Request(handler, "PUT", location, "application/json", body).Code
+	}
+	if got := put(`{"version":1,` + validRuleBody[1:]); got != 200 {
+		t.Fatalf("current version PUT returned HTTP %d", got)
+	}
+	staleBody := strings.Replace(validRuleBody, "Humidity", "Must not overwrite", 1)
+	if got := put(`{"version":1,` + staleBody[1:]); got != 409 {
+		t.Errorf("stale version PUT returned HTTP %d, want 409", got)
+	}
+	var persisted struct {
+		Name    string
+		Version int
+	}
+	res := task06Request(handler, "GET", location, "", "")
+	if res.Code != 200 || json.Unmarshal(res.Body.Bytes(), &persisted) != nil ||
+		persisted.Version != 2 || persisted.Name != "Humidity" {
+		t.Error("stale PUT changed the rule")
 	}
 }

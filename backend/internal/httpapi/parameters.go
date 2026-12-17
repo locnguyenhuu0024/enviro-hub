@@ -36,7 +36,7 @@ func decodeCursor(value string, destination any) bool {
 	return decoder.Decode(destination) == nil && decoder.Decode(new(any)) == io.EOF
 }
 
-func encodeCursor[T deviceCursor | historyCursor](value T) *string {
+func encodeCursor[T deviceCursor | historyCursor | alertCursor](value T) *string {
 	data, err := json.Marshal(value)
 	if err != nil {
 		// Values originate from the database and use JSON-compatible types.
@@ -79,16 +79,10 @@ func (a api) historyQuery(raw string, now time.Time) (store.HistoryQuery, error)
 		sensor := params.Get("sensor_id")
 		query.SensorID = &sensor
 	}
-	query.To, err = timeParam(params, "to", now)
-	if err != nil {
-		return query, err
-	}
-	query.From, err = timeParam(params, "from", query.To.Add(-24*time.Hour))
-	if err != nil {
-		return query, err
-	}
-	if !query.From.Before(query.To) || query.To.Sub(query.From) > 31*24*time.Hour {
-		return query, errors.New("History range must be positive and at most 31 days")
+	var issue *fieldError
+	query.From, query.To, issue = historyRange(params, now)
+	if issue != nil {
+		return query, errors.New(issue.Message)
 	}
 	query.Limit, err = limitParam(params, 500, 5000)
 	if err != nil {
@@ -102,4 +96,24 @@ func (a api) historyQuery(raw string, now time.Time) (store.HistoryQuery, error)
 		query.After = &store.HistoryPosition{EffectiveAt: *cursor.EffectiveAt, ID: cursor.ID}
 	}
 	return query, nil
+}
+
+func historyRange(params url.Values, now time.Time) (from, to time.Time, issue *fieldError) {
+	to, err := timeParam(params, "to", now)
+	if err != nil {
+		return from, to, &fieldError{"to", err.Error()}
+	}
+	from, err = timeParam(params, "from", to.Add(-24*time.Hour))
+	if err != nil {
+		return from, to, &fieldError{"from", err.Error()}
+	}
+	if !from.Before(to) || to.Sub(from) > 31*24*time.Hour {
+		return from, to, &fieldError{"from", "History range must be positive and at most 31 days"}
+	}
+	return from, to, nil
+}
+
+func positiveID(value string) (int64, bool) {
+	id, err := strconv.ParseInt(value, 10, 64)
+	return id, err == nil && id > 0
 }

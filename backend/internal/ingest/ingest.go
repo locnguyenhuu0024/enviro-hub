@@ -63,6 +63,9 @@ type persistence interface {
 }
 
 type Handler struct {
+	// OnCommitted runs after successful telemetry persistence. It must return without blocking.
+	OnCommitted func(nodeID string, r store.IngestResult)
+
 	store   persistence
 	log     *slog.Logger
 	stats   *Stats
@@ -121,6 +124,9 @@ func (h *Handler) HandleMessage(ctx context.Context, topic string, payload []byt
 		NodeID: nodeID, BootID: msg.BootID, BootCounter: bootCounter, Sequence: protocol.Integer(msg.Sequence),
 		TimeQuality: msg.TimeQuality, MeasuredAt: msg.Timestamp, ReceivedAt: now, Measurements: measurements,
 	})
+	if err == nil && h.OnCommitted != nil {
+		h.OnCommitted(nodeID, result)
+	}
 	if err == nil && result.Regression {
 		h.stats.Inc(string(BootCounterRegression))
 		h.log.WarnContext(ctx, "boot counter regression", "node_id", nodeID, "boot_counter", bootCounter)

@@ -33,7 +33,16 @@ type Measurement struct {
 	Value                                     any // float64, bool, string, or nil
 }
 
-type IngestResult struct{ Regression bool }
+type SeriesKey struct {
+	SensorID  int64
+	SensorKey string
+	Metric    string
+}
+
+type IngestResult struct {
+	Regression     bool
+	LatestAdvanced []SeriesKey
+}
 
 func (s *Store) Ingest(ctx context.Context, msg Telemetry) (IngestResult, error) {
 	var result IngestResult
@@ -79,8 +88,12 @@ func (s *Store) Ingest(ctx context.Context, msg Telemetry) (IngestResult, error)
 				}
 				sensors[measurement.SensorKey] = sensorID
 			}
-			if err := writeMeasurement(ctx, tx, msg, sensorID, measurement, !result.Regression); err != nil {
+			advanced, err := writeMeasurement(ctx, tx, msg, sensorID, measurement, !result.Regression)
+			if err != nil {
 				return err
+			}
+			if advanced {
+				result.LatestAdvanced = append(result.LatestAdvanced, SeriesKey{sensorID, measurement.SensorKey, measurement.MetricKey})
 			}
 		}
 		_, err = tx.Exec(ctx, `UPDATE nodes
@@ -88,6 +101,9 @@ func (s *Store) Ingest(ctx context.Context, msg Telemetry) (IngestResult, error)
    WHERE node_id=$1`, msg.NodeID, msg.ReceivedAt, msg.BootCounter)
 		return err
 	})
+	if err != nil {
+		result.LatestAdvanced = nil
+	}
 	return result, err
 }
 
@@ -100,7 +116,7 @@ func telemetrySensor(ctx context.Context, tx pgx.Tx, nodeID string, m Measuremen
 	return id, err
 }
 
-func writeMeasurement(ctx context.Context, tx pgx.Tx, msg Telemetry, sensorID int64, m Measurement, updateLatest bool) error {
+func writeMeasurement(ctx context.Context, tx pgx.Tx, msg Telemetry, sensorID int64, m Measurement, updateLatest bool) (bool, error) {
 	var number *float64
 	var boolean *bool
 	var str *string
@@ -113,7 +129,7 @@ func writeMeasurement(ctx context.Context, tx pgx.Tx, msg Telemetry, sensorID in
 		str = &value
 	case nil:
 	default:
-		return errors.New("invalid measurement value")
+		return false, errors.New("invalid measurement value")
 	}
 	args := []any{sensorID, m.MetricKey, msg.BootID, msg.BootCounter, msg.Sequence, msg.MeasuredAt, msg.ReceivedAt,
 		msg.TimeQuality, number, boolean, str, m.Quality}
@@ -122,18 +138,18 @@ func writeMeasurement(ctx context.Context, tx pgx.Tx, msg Telemetry, sensorID in
   time_quality,value_num,value_bool,value_text,quality)
   VALUES ($1,(SELECT id FROM metric_types WHERE key=$2),$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`
 	if _, err := tx.Exec(ctx, "INSERT INTO measurements "+values, args...); err != nil {
-		return err
+		return false, err
 	}
 	if !updateLatest {
-		return nil
+		return false, nil
 	}
-	_, err := tx.Exec(ctx, "INSERT INTO latest_measurements "+values+`
+	tag, err := tx.Exec(ctx, "INSERT INTO latest_measurements "+values+`
   ON CONFLICT (sensor_id,metric_type_id) DO UPDATE SET
    boot_id=EXCLUDED.boot_id, boot_counter=EXCLUDED.boot_counter, sequence=EXCLUDED.sequence,
    measured_at=EXCLUDED.measured_at, received_at=EXCLUDED.received_at, time_quality=EXCLUDED.time_quality,
    value_num=EXCLUDED.value_num, value_bool=EXCLUDED.value_bool, value_text=EXCLUDED.value_text, quality=EXCLUDED.quality
   WHERE (EXCLUDED.boot_counter, EXCLUDED.sequence) > (latest_measurements.boot_counter, latest_measurements.sequence)`, args...)
-	return err
+	return tag.RowsAffected() != 0, err
 }
 
 func (s *Store) PruneIngestKeys(ctx context.Context) error {

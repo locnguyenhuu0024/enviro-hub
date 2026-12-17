@@ -1,6 +1,6 @@
 # Task 06 — Backend alert data, REST reads and OpenAPI
 
-Status: READY
+Status: PASS
 Agent Role: implementation_executor
 Executor Class: E3
 Target Model: gpt-6.2-sol
@@ -18,11 +18,11 @@ Acceptance Criteria: AC-005, AC-006, AC-010
 
 Dispatch per decision D-019: direct `codex exec` with explicit `--model gpt-6.2-sol` and `-c model_reasoning_effort=medium`. The coordinator performs the pre/post `git status` scope check.
 
-Dispatch Route Status: PENDING
+Dispatch Route Status: UNVERIFIABLE
 Requested Model: gpt-6.2-sol
 Requested Effort: medium
-Observed Effective Model: PENDING
-Observed Effective Effort: PENDING
+Observed Effective Model: unavailable
+Observed Effective Effort: unavailable
 
 ## 2. Objective
 
@@ -82,13 +82,13 @@ See the RED/GREEN sections below and plan §7.
 
 ### RED
 Scenario/method: Write the tests first and observe them fail: gt rule with recovery threshold 31 > 30 → expect 400 `errors[].field=recovery.threshold`; PUT with a stale version → expect 409; unknown field → 400; series with 7 d and bucket 60 → 400; Telegram half-configured → `serve` error. Integration: `LatestAdvanced` empty for a duplicate message and for an older `(boot_counter, sequence)`.
-Actual: PENDING
-Status: PENDING
+Actual: Before implementation the RED tests failed (exit 1: missing routes, Telegram validation, 404 on rule create, LatestAdvanced absent); after implementation the RED suite passes.
+Status: PASS
 
 ### GREEN
 Scenario/method: `cd backend && go test ./... && go test -tags integration ./...`: POST valid rule → 201, matches OpenAPI; GET shows it; seeded rule present after `migrate up` and absent after down; series buckets min/max/avg/count/error_count correct on seeded data (sensor_error counted only in error_count); metrics/system/alerts responses validate; Phase 1 tests unchanged and green.
-Actual: PENDING
-Status: PENDING
+Actual: go test ./... and go test -tags integration ./... ok (coordinator rerun).
+Status: PASS
 
 Verification ceiling: V2
 
@@ -96,7 +96,7 @@ Verification ceiling: V2
 
 Required: YES
 Exact build command: `cd backend && go build ./... && go vet ./...`
-Result: PENDING
+Result: PASS — cd backend && go build ./... && go vet ./... exit 0 (coordinator rerun)
 
 ## 10. Stop Conditions
 
@@ -104,4 +104,29 @@ Return BLOCKED when repository evidence contradicts the contract, a decision is 
 
 ## 11. Coordinator Audit
 
-PENDING
+Attempts: 4 (a1–a3 BLOCKED on contract clarifications, a4 COMPLETED)
+Scope: PASS — only Allowed Scope paths changed (store, ingest hook, httpapi, config/telegram.go, cmd/server, migrations 00003/00004, protocol/openapi.yaml, ADR-0009). No protected file touched. Stray `go.work.sum` removed by executor and coordinator.
+Acceptance: AC-005 PASS (LatestAdvanced set only when latest upsert advances; cleared on error; hook invoked after commit). AC-006 PASS (migrations match spec §6 incl. hysteresis CHECK, partial unique firing index, test-row CHECK; seed per D-008; CRUD validation, 409 version, 413/415, unknown fields; delete/disable resolve open event). AC-010 PASS (series date_bin per sensor with sensor_error only in error_count; metrics/system/alerts/ack; OpenAPI validation of each operation's success status + an error).
+Code review: additive; Phase 1 behaviour preserved; OnCommitted is a no-op until T07/T08.
+RED evidence: executor observed failures before implementation (missing routes, Telegram startup validation, stale version, LatestAdvanced absent).
+GREEN evidence: coordinator rerun `cd backend && go build ./... && go vet ./... && go test -count=1 ./... && go test -count=1 -tags integration ./...` and `cd protocol && go test ./...` → all ok.
+Dispatch route compliance: UNVERIFIABLE (explicit gpt-6.2-sol/medium, D-019). Parent route inheritance: NO. Attempts 1–3 returned BLOCKED on contract gaps (answered by CL-T06-1..5); attempt 4 COMPLETED.
+Task buildability gate: PASS — coordinator rerun `cd backend && go build ./... && go vet ./...` exit 0.
+Route assessment: FIT (blocked attempts were contract gaps, not capability).
+Verdict: PASS
+
+## 12. Coordinator Clarifications (attempt 2; precedence: decision ledger > spec > this section > task body)
+
+- CL-T06-1 (answers attempt-1 BLOCKED): "200 plus at least one error each" means each operation's **specified success status** — 200 for reads/ack/PUT, 201 for POST `/alert-rules`, 204 for DELETE `/alert-rules/{rule_id}`, 202 for POST `/notifications/telegram/test` — plus at least one error response per operation, all validated against `protocol/openapi.yaml`.
+- CL-T06-2 (answers attempt-2 BLOCKED): `/series` **requires** `sensor_id`; missing or empty `sensor_id` → 400 (`errors[].field = sensor_id`). Unknown sensor of a known device → 200 with empty `items` (same as `/history`). The response echoes `sensor_id`. No cross-sensor aggregation.
+- CL-T06-3 (pre-emptive, to avoid further stops):
+  - `/alerts` `from`/`to` filter on `triggered_at` (`from` inclusive, `to` exclusive); both optional; RFC 3339 with `Z`, same parsing as `/history`.
+  - POST/PUT rule with a `node_id` that matches the regex but is not provisioned → 400 `errors[].field = node_id`. The migration seed is exempt (no FK).
+  - PUT body is the full `AlertRuleInput` plus `version` (integer, required); the response is the updated `AlertRule` with `version + 1`.
+  - `Location` header for 201 is `/api/v1/alert-rules/{id}`.
+  - Ack on an already-acknowledged or resolved event → 200 with the event unchanged (idempotent); unknown id → 404.
+  - `/series` with a non-numeric metric (e.g. `motion`) → 400 `errors[].field = metric`.
+  - `rule_id` path parameter must be a positive integer, otherwise 400.
+  - `alert_states` rows are created by the engine (T07); `AlertRule.states` is an empty array until then.
+- CL-T06-4 (answers attempt-3 BLOCKED): `/series` uses exactly the `/history` time-range defaults and validation (both absent → [now−24h, now); only `from` → `to`=now; only `to` → `from`=`to`−24h; `from >= to` → 400; range > 31 days → 400), and the response echoes the resolved `from`/`to`.
+- CL-T06-5 (standing delegation for this task): for any remaining parameter default, parsing, ordering, error-mapping or response-field detail not stated in the spec or these clarifications, **mirror the existing Phase 1 endpoint conventions** (`/history`, `/devices`) and record the choice under `checks`. Do not return BLOCKED for such details; BLOCKED is reserved for contradictions with the spec, scope overruns and missing tools.

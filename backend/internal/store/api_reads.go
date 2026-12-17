@@ -115,8 +115,8 @@ func (s *Store) History(ctx context.Context, query HistoryQuery) ([]HistoryReadi
 	}
 	// PostgreSQL stores whole microseconds. Round both half-open bounds up
 	// before pgx encodes them, preserving which stored ticks belong in the range.
-	from := query.From.Add(time.Microsecond - time.Nanosecond).Truncate(time.Microsecond)
-	to := query.To.Add(time.Microsecond - time.Nanosecond).Truncate(time.Microsecond)
+	from := ceilMicrosecond(query.From)
+	to := ceilMicrosecond(query.To)
 	rows, err := s.pool.Query(ctx, `SELECT `+readingColumns+`, m.effective_at, m.id FROM measurements m`+readingJoins+`
  WHERE sensor.node_id=$1 AND metric.key=$2
    AND ($3::text IS NULL OR sensor.sensor_key=$3)
@@ -128,4 +128,8 @@ func (s *Store) History(ctx context.Context, query HistoryQuery) ([]HistoryReadi
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[HistoryReading])
+}
+
+func ceilMicrosecond(t time.Time) time.Time {
+	return t.Add(time.Microsecond - time.Nanosecond).Truncate(time.Microsecond)
 }

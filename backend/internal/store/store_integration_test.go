@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -84,7 +85,7 @@ func setup(t *testing.T) (context.Context, *pgxpool.Pool, *store.Store) {
 	sqlDB := stdlib.OpenDBFromPool(pool)
 	t.Cleanup(func() { sqlDB.Close() })
 	if err := db.Migrate(ctx, sqlDB, "up", io.Discard); err != nil {
-		t.Fatalf("migrate test database: %v", err)
+		t.Fatal("migrate test database failed")
 	}
 	if _, err := pool.Exec(ctx, "INSERT INTO nodes(node_id) VALUES ('node-a')"); err != nil {
 		t.Fatal(err)
@@ -381,5 +382,58 @@ func apply(t *testing.T, ctx context.Context, h *ingest.Handler, kind, payload s
 	t.Helper()
 	if err := h.HandleMessage(ctx, "env/v1/nodes/node-a/"+kind, []byte(payload)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTask06REDLatestAdvanced(t *testing.T) {
+	ctx, pool, s := setup(t)
+	latest := sample("22222222-2222-4222-8222-222222222222", 2, 3)
+	result := put(t, ctx, s, latest)
+	var sensorID int64
+	if err := pool.QueryRow(ctx, "SELECT id FROM sensors WHERE node_id='node-a' AND sensor_key='temp'").Scan(&sensorID); err != nil {
+		t.Fatal("read sensor id failed")
+	}
+	want := []store.SeriesKey{{SensorID: sensorID, SensorKey: "temp", Metric: "temperature"}}
+	if !reflect.DeepEqual(result.LatestAdvanced, want) {
+		t.Error("newer telemetry returned an incorrect advanced series")
+	}
+	duplicate, err := s.Ingest(ctx, latest)
+	if err != store.ErrDuplicate || len(duplicate.LatestAdvanced) != 0 {
+		t.Error("duplicate telemetry advanced latest")
+	}
+	older := []store.Telemetry{
+		sample(latest.BootID, 2, 2),
+		sample("11111111-1111-4111-8111-111111111111", 1, 9),
+	}
+	for _, msg := range older {
+		if len(put(t, ctx, s, msg).LatestAdvanced) != 0 {
+			t.Error("older telemetry advanced latest")
+		}
+	}
+}
+
+func TestTask06HookAfterCommit(t *testing.T) {
+	ctx, pool, s := setup(t)
+	handler, _ := integrationHandler(t, s)
+	calls := 0
+	handler.OnCommitted = func(nodeID string, _ store.IngestResult) {
+		calls++
+		var count int
+		if nodeID != "node-a" || pool.QueryRow(ctx, "SELECT count(*) FROM latest_measurements").Scan(&count) != nil || count != 1 {
+			t.Error("callback ran before the latest measurement was visible to another connection")
+		}
+	}
+	payload := `{"schema_version":1,"node_id":"node-a","boot_id":"hookBoot","boot_counter":1,"sequence":1,"time_quality":"unsynced","metrics":[{"sensor_id":"temp","type":"temperature","unit":"Cel","value":20,"quality":"good"}]}`
+	apply(t, ctx, handler, "telemetry", payload)
+	apply(t, ctx, handler, "telemetry", payload)
+	if _, err := pool.Exec(ctx, "ALTER TABLE measurements ADD CHECK (sequence <> 2)"); err != nil {
+		t.Fatal("install test constraint failed")
+	}
+	if err := handler.HandleMessage(ctx, "env/v1/nodes/node-a/telemetry",
+		[]byte(strings.Replace(payload, `"sequence":1`, `"sequence":2`, 1))); err == nil {
+		t.Error("expected failed write")
+	}
+	if calls != 1 {
+		t.Errorf("callback ran %d times, want once", calls)
 	}
 }
