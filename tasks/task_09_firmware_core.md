@@ -1,6 +1,6 @@
 # Task 09 — Firmware core library, native tests and protocol goldens
 
-Status: READY
+Status: PASS
 Agent Role: implementation_executor
 Executor Class: E3
 Target Model: gpt-6.2-sol
@@ -18,11 +18,11 @@ Acceptance Criteria: AC-001, AC-002, AC-003
 
 Dispatch per decision D-019: direct `codex exec` with explicit `--model gpt-6.2-sol` and `-c model_reasoning_effort=medium`. The coordinator performs the pre/post `git status` scope check.
 
-Dispatch Route Status: PENDING
+Dispatch Route Status: UNVERIFIABLE
 Requested Model: gpt-6.2-sol
 Requested Effort: medium
-Observed Effective Model: PENDING
-Observed Effective Effort: PENDING
+Observed Effective Model: unavailable
+Observed Effective Effort: unavailable
 
 ## 2. Objective
 
@@ -78,13 +78,13 @@ See the RED/GREEN sections below and plan §7.
 
 ### RED
 Scenario/method: Write the native tests first and observe them fail: NaN reading serialized as 0 or NaN; unsynced telemetry containing a `timestamp` key; rssi 31 emitted; uptime past 2^32 ms wrong; boot counter after an injected write fault or a corrupt slot ≤ the previous one; outbox dropping an un-acked sample or breaking FIFO; backoff above its cap or overflowing at large attempts; quality boundaries 19.9/20/90/90.1 and the 0&0 case wrong; one deliberately mutated golden copy must fail the comparison.
-Actual: PENDING
-Status: PENDING
+Actual: 13 native assertion failures before implementation; golden/recovery mutations fail at the formal checkpoint.
+Status: PASS
 
 ### GREEN
 Scenario/method: `cd firmware && pio test -e native` all green; `cd protocol && go test ./...` green with the new fixtures; `cd firmware && pio run -e drybox_esp8266 -e drybox_esp32` succeeds without `secrets.h`.
-Actual: PENDING
-Status: PENDING
+Actual: pio test -e native 15/15; protocol go test ok; both board builds ok (coordinator rerun).
+Status: PASS
 
 Verification ceiling: V2
 
@@ -92,7 +92,7 @@ Verification ceiling: V2
 
 Required: YES
 Exact build command: `cd firmware && pio run -e drybox_esp8266 -e drybox_esp32 && pio test -e native`
-Result: PENDING
+Result: PASS — cd firmware && pio run -e drybox_esp8266 -e drybox_esp32 && pio test -e native exit 0 (coordinator rerun)
 
 ## 10. Stop Conditions
 
@@ -100,4 +100,25 @@ Return BLOCKED when repository evidence contradicts the contract, a decision is 
 
 ## 11. Coordinator Audit
 
-PENDING
+Attempts: 3 (a1–a2 BLOCKED on a real REQ-003 defect, a3 COMPLETED)
+Scope: PASS — `firmware/**` (new) and 8 new `protocol/fixtures/valid/*__fw-*.json`. Config files created under D-020: `firmware/platformio.ini`, `firmware/.gitignore` (contents not inspected; behaviour verified: `git check-ignore` ignores `devices/drybox/include/secrets.h` and `.pio/`), `secrets.example.h` (placeholders only). Stray `go.work.sum` removed.
+Acceptance: AC-001 PASS (both board builds without secrets.h; native tests). AC-002 PASS (goldens validated by `protocol` schema tests; serializer compared byte-for-byte in native tests). AC-003 PASS (boot counter per REQ-003 r2 incl. repeated-corruption counterexample, outbox, backoff, quality boundaries, rssi/uptime clamps).
+Contract change: REQ-003 revised to r2 / C-012 after attempts 1–2 found the r1 recovery rule could repeat a counter (valid executor findings).
+Code review: boot_counter.cpp matches r2 (+2 and write-both on a present-invalid slot; preserves the only valid record until the peer verifies; saturating add; unpersisted fallback).
+RED evidence: executor observed 13 assertion failures before implementation and mutation failures at the formal checkpoint.
+GREEN evidence: coordinator rerun `pio run -e drybox_esp8266 -e drybox_esp32` (2 succeeded), `pio test -e native` (15/15), `cd protocol && go test ./...` ok.
+Dispatch route compliance: UNVERIFIABLE (explicit gpt-6.2-sol/medium). Route assessment: FIT.
+Task buildability gate: PASS — coordinator rerun of the exact gate command.
+Verdict: PASS
+
+## 12. Coordinator Clarifications (attempt 2; precedence: decision ledger > spec > this section > task body)
+
+- CL-T09-1 (answers attempt-1 BLOCKED, refines REQ-003; gaps in `boot_counter` are allowed, only strict increase matters):
+  - Both slots valid → `next = max + 1`.
+  - Exactly one slot valid **and the other slot's file/key exists but is invalid** (torn write or corruption; we cannot know whether the invalid one was newer) → `next = valid + 2`. This is strictly greater than any counter previously issued from either slot, whichever one was corrupted.
+  - Exactly one slot valid and the other is absent (first boots) → `next = valid + 1`.
+  - No slot valid: if no slot files/keys exist → 1 (first boot); if slots exist but none is valid, or the filesystem had to be formatted → 1 with `reason: "boot_counter_reset"` (operator runs `reset-epoch`; documented).
+  - Write still fails after 3 retries → RAM `max_known + 2` with `reason: "boot_counter_unpersisted"`. Strict increase across a later reboot is **not** guaranteed in this case; it is a documented, reported exception and is excluded from RED-002.
+  - Saturate at 2^32−1 in every branch.
+  - RED-002/GREEN-002 scenarios: (a) power cut during the write of the target slot (torn record) → next boot strictly greater; (b) the newest committed slot corrupted afterwards → next boot strictly greater; (c) both corrupt → 1 + reset reason; (d) persistent write failure → unpersisted reason (no strictness assertion across reboot).
+- CL-T09-2 (supersedes CL-T09-1; answers attempt-2 BLOCKED): spec REQ-003 has been revised (spec r2, C-012). Implement REQ-003 r2 exactly: on an invalid-but-present slot issue `valid + 2` and write it to BOTH slots (invalid slot first); both valid → `max + 1` to the smaller slot. RED-002/GREEN-002 must include: (a) torn write of the target slot → next boot strictly greater than every issued counter; (b) newest committed slot corrupted → strictly greater; (c) repeated corruption of the slot just written across several boots (the attempt-2 counterexample: A=1, B invalid → issue 3 to both; corrupt B → must issue 5, not 3) → strictly increasing every time; (d) both corrupt → 1 + reset reason; (e) persistent write failure → unpersisted reason, no cross-reboot strictness assertion.

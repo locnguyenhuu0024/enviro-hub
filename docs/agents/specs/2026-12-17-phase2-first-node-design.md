@@ -95,16 +95,15 @@ Coordinator choices: C-001..C-011.
 - **Timestamp:** `timestamp` (format `YYYY-MM-DDTHH:MM:SSZ`, the sample time) appears only when the clock is NTP-synced. Otherwise the key is omitted and `time_quality` is `unsynced`.
 
 #### REQ-003 — Boot counter persistence
-- The counter is stored in two A/B records, each `{magic, version, counter, crc32}` (LittleFS files on ESP8266, NVS keys on ESP32).
-- **On boot:**
-  1. Read both records and take the highest valid counter.
-  2. Compute `next = max + 1`, saturating at 2^32-1.
-  3. Write `next` to the older slot and read it back to verify.
-  4. Use it only after the verified write.
-- **Fallbacks:**
-  - No valid record and no files: counter = 1.
-  - Both records present but invalid, or the filesystem had to be formatted: counter = 1, and the first online status carries `reason: "boot_counter_reset"`.
-  - Write still fails after 3 retries: use `max + 1` in RAM, with `reason: "boot_counter_unpersisted"`.
+- The counter is stored in two A/B records, each `{magic, version, counter, crc32}` (LittleFS files on ESP8266, NVS keys on ESP32). Gaps in the counter are allowed; only strict increase matters (C-012).
+- **On boot:** read both records, then compute `next` (saturating at 2^32-1):
+  - both records valid → `next = max + 1`, written to the slot holding the smaller value (either slot on a tie);
+  - exactly one record valid and the other record **exists but is invalid** (torn write or corruption) → `next = valid + 2`, written to **both** slots, the invalid one first;
+  - exactly one record valid and the other absent (early boots) → `next = valid + 1`, written to the absent slot;
+  - no record and no files → `next = 1` (first boot);
+  - records exist but none is valid, or the filesystem had to be formatted → `next = 1`, written to both slots, and the first online status carries `reason: "boot_counter_reset"`.
+- Each write is read back and verified. The counter is used once at least one verified write of `next` succeeded.
+- **Write still fails after 3 retries:** use `max_known + 2` in RAM, with `reason: "boot_counter_unpersisted"`. Strict increase across a later reboot is not guaranteed in this case; it is reported, not hidden.
 
 #### REQ-004 — Runtime robustness
 - **Link handling:** a non-blocking link state machine: Wi-Fi → MQTT → online. Exponential backoff with full jitter (1 s base, 60 s cap, reset on success). Keepalive 30 s. Connect and socket timeouts ≤ 3 s.
@@ -633,3 +632,4 @@ Rollback:
 | Revision | Change | Reason |
 |---|---|---|
 | r1 | Initial specification | Phase 2 planning |
+| r2 | REQ-003 recovery rules (+2 and write-both on an invalid slot) | T09 executor found the r1 rule could repeat a counter after corruption of the newest slot |

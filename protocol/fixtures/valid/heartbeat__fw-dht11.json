@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "node_id": "drybox-001",
+  "boot_id": "Boot1234",
+  "boot_counter": 7,
+  "uptime_sec": 123,
+  "time_quality": "synced",
+  "timestamp": "2026-12-17T12:00:00Z"
+}

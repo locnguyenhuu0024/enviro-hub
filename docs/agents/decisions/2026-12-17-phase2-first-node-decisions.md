@@ -108,8 +108,11 @@ Decision:
 - C-010: Firmware heartbeat every 60 s. Offline ring buffer of 360 samples. NTP server is configurable, defaulting to `pool.ntp.org`. MQTT library 256dpi/arduino-mqtt (QoS1 publish with PUBACK).
 - C-011: Telegram messages are plain text (no parse mode). At-least-once delivery through a database outbox; a rare duplicate after a crash is accepted.
 
+- C-012: Boot-counter recovery (spec REQ-003 r2): when one slot exists but is invalid, issue `valid + 2` and write it to both slots, so repeated corruption of either slot can never repeat an issued counter. Gaps are allowed. A persistent write failure is reported with `boot_counter_unpersisted` and excluded from the strictness guarantee.
+
 ## Change Log
 
 | Revision | Change | Reason |
 |---|---|---|
 | r1 | Initial ledger | Phase 2 planning |
+| r2 | Added C-012 | T09 boot-counter contract gap |

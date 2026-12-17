@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "node_id": "drybox-001",
+  "boot_id": "Boot1234",
+  "boot_counter": 7,
+  "hardware": "nodemcuv2",
+  "firmware_version": "0.1.0",
+  "capabilities": [
+    "telemetry"
+  ],
+  "sample_interval_sec": 60,
+  "sensors": [
+    {
+      "id": "dht11",
+      "driver": "dht11",
+      "metrics": [
+        "temperature",
+        "humidity"
+      ]
+    }
+  ]
+}

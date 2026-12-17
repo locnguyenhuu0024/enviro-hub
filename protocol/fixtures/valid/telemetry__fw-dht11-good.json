@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "node_id": "drybox-001",
+  "boot_id": "Boot1234",
+  "boot_counter": 7,
+  "sequence": 12,
+  "time_quality": "synced",
+  "timestamp": "2026-12-17T12:00:00Z",
+  "metrics": [
+    {
+      "sensor_id": "dht11",
+      "type": "temperature",
+      "value": 24.3,
+      "unit": "Cel",
+      "quality": "good"
+    },
+    {
+      "sensor_id": "dht11",
+      "type": "humidity",
+      "value": 45.5,
+      "unit": "%RH",
+      "quality": "good"
+    }
+  ],
+  "health": {
+    "rssi": -62,
+    "uptime_sec": 123,
+    "free_heap": 32768
+  }
+}
