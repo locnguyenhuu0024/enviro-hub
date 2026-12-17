@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "node_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,62}$",
+      "not": {
+        "pattern": "^svc-"
+      }
+    },
+    "boot_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]{4,32}$"
+    },
+    "boot_counter": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "hardware": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "firmware_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "telemetry",
+          "video_stream",
+          "snapshot",
+          "audio_stream",
+          "recording",
+          "motion_detection",
+          "object_detection",
+          "actuator",
+          "ptz",
+          "printer_monitoring",
+          "remote_config",
+          "ota"
+        ]
+      },
+      "maxItems": 16,
+      "uniqueItems": true
+    },
+    "sample_interval_sec": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "sensors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,32}$"
+          },
+          "driver": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,32}$"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]{1,32}$"
+            },
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "driver",
+          "metrics"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 16
+    }
+  },
+  "required": [
+    "schema_version",
+    "node_id",
+    "boot_id",
+    "boot_counter",
+    "hardware",
+    "firmware_version",
+    "capabilities",
+    "sample_interval_sec",
+    "sensors"
+  ]
+}

@@ -1,0 +1,7 @@
+services:
+  mosquitto:
+    volumes:
+      - "${TEST_MQTT_ACL:-./mosquitto/acl}:/mosquitto/config/acl:ro"
+  simulator:
+    volumes:
+      - "${TEST_NODE_DIR:?Set TEST_NODE_DIR}:/creds:ro"

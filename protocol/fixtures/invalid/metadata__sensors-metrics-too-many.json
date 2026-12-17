@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "node_id": "drybox-001",
+  "boot_id": "a81f29",
+  "boot_counter": 1,
+  "hardware": "esp32",
+  "firmware_version": "1.0.0",
+  "capabilities": [
+    "telemetry"
+  ],
+  "sample_interval_sec": 60,
+  "sensors": [
+    {
+      "id": "aht20_internal",
+      "driver": "aht20",
+      "metrics": [
+        "metric_0",
+        "metric_1",
+        "metric_2",
+        "metric_3",
+        "metric_4",
+        "metric_5",
+        "metric_6",
+        "metric_7",
+        "metric_8",
+        "metric_9",
+        "metric_10",
+        "metric_11",
+        "metric_12",
+        "metric_13",
+        "metric_14",
+        "metric_15",
+        "metric_16",
+        "metric_17",
+        "metric_18",
+        "metric_19",
+        "metric_20",
+        "metric_21",
+        "metric_22",
+        "metric_23",
+        "metric_24",
+        "metric_25",
+        "metric_26",
+        "metric_27",
+        "metric_28",
+        "metric_29",
+        "metric_30",
+        "metric_31",
+        "metric_32"
+      ]
+    }
+  ]
+}

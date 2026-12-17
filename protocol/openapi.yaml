@@ -1,0 +1,373 @@
+openapi: "3.1.0"
+info:
+  title: "Enviro Hub API"
+  version: "1.0.0"
+security: [{"bearerAuth":[]}]
+paths:
+  "/api/v1/devices":
+    get:
+      summary: "List devices with liveness"
+      parameters: [{"name":"status","in":"query","required":false,"schema":{"type":"string","enum":["online","stale","offline"]}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":200,"default":50}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"},"description":"Opaque base64 keyset cursor."}]
+      responses:
+        "200":
+          description: "Device page"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DevicePage"
+        "400":
+          description: "Invalid parameters"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        "401":
+          description: "Missing or invalid bearer token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/v1/devices/{id}":
+    get:
+      summary: "Get device details"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses:
+        "200":
+          description: "Device details"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DeviceDetail"
+        "400":
+          description: "Invalid parameters"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        "401":
+          description: "Missing or invalid bearer token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        "404":
+          description: "Unknown device"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/v1/devices/{id}/latest":
+    get:
+      summary: "Get latest measurements ordered by sensor ID and metric"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses:
+        "200":
+          description: "Latest measurements"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Latest"
+        "400":
+          description: "Invalid parameters"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        "401":
+          description: "Missing or invalid bearer token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        "404":
+          description: "Unknown device"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/v1/devices/{id}/history":
+    get:
+      summary: "Get measurements ordered by effective_at then id"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}},{"name":"metric","in":"query","required":true,"schema":{"type":"string"}},{"name":"sensor_id","in":"query","required":false,"schema":{"type":"string"}},{"name":"from","in":"query","required":false,"schema":{"type":"string","format":"date-time","pattern":"Z$"},"description":"Inclusive start of the range, which defaults to the last 24 hours and cannot exceed 31 days."},{"name":"to","in":"query","required":false,"schema":{"type":"string","format":"date-time","pattern":"Z$"},"description":"Exclusive end of the range."},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":5000,"default":500}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"},"description":"Opaque base64 keyset cursor."}]
+      responses:
+        "200":
+          description: "History page"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/History"
+        "400":
+          description: "Invalid parameters"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        "401":
+          description: "Missing or invalid bearer token"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        "404":
+          description: "Unknown device"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/healthz":
+    get:
+      summary: "Check process liveness"
+      security: []
+      responses:
+        "200":
+          description: "Process is alive"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Health"
+  "/readyz":
+    get:
+      summary: "Check database and MQTT readiness"
+      security: []
+      responses:
+        "200":
+          description: "Ready"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Ready"
+        "503":
+          description: "Unavailable"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/NotReady"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+  schemas:
+    Liveness:
+      type: "object"
+      required: ["state","last_seen_at","stale_after_sec","offline_after_sec"]
+      properties:
+        state:
+          type: "string"
+          enum: ["online","stale","offline"]
+        last_seen_at:
+          type: ["string","null"]
+          format: "date-time"
+          pattern: "Z$"
+        stale_after_sec:
+          type: "integer"
+        offline_after_sec:
+          type: "integer"
+    DeviceSummary:
+      type: "object"
+      required: ["node_id","name","hardware","firmware_version","enabled","liveness"]
+      properties:
+        node_id:
+          type: "string"
+        name:
+          type: ["string","null"]
+        hardware:
+          type: ["string","null"]
+        firmware_version:
+          type: ["string","null"]
+        enabled:
+          type: "boolean"
+        liveness:
+          "$ref": "#/components/schemas/Liveness"
+    DeviceDetail:
+      type: "object"
+      required: ["node_id","name","hardware","firmware_version","enabled","liveness","capabilities","sample_interval_sec","created_at","sensors"]
+      properties:
+        node_id:
+          type: "string"
+        name:
+          type: ["string","null"]
+        hardware:
+          type: ["string","null"]
+        firmware_version:
+          type: ["string","null"]
+        enabled:
+          type: "boolean"
+        liveness:
+          "$ref": "#/components/schemas/Liveness"
+        capabilities:
+          type: "array"
+          items:
+            type: "string"
+        sample_interval_sec:
+          type: "integer"
+        created_at:
+          type: "string"
+          format: "date-time"
+          pattern: "Z$"
+        sensors:
+          type: "array"
+          items:
+            type: "object"
+            required: ["sensor_id","driver"]
+            properties:
+              sensor_id:
+                type: "string"
+              driver:
+                type: "string"
+    DevicePage:
+      type: "object"
+      required: ["items","next_cursor"]
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/DeviceSummary"
+        next_cursor:
+          type: ["string","null"]
+    Latest:
+      type: "object"
+      required: ["node_id","items"]
+      properties:
+        node_id:
+          type: "string"
+        items:
+          type: "array"
+          items:
+            type: "object"
+            required: ["sensor_id","value","unit","quality","measured_at","received_at","time_quality","boot_counter","sequence","metric"]
+            properties:
+              sensor_id:
+                type: "string"
+              value:
+                type: ["number","boolean","string","null"]
+              unit:
+                type: "string"
+              quality:
+                type: "string"
+                enum: ["good","uncertain","out_of_range","sensor_error"]
+              measured_at:
+                type: ["string","null"]
+                format: "date-time"
+                pattern: "Z$"
+              received_at:
+                type: "string"
+                format: "date-time"
+                pattern: "Z$"
+              time_quality:
+                type: "string"
+                enum: ["synced","unsynced"]
+              boot_counter:
+                type: "integer"
+                minimum: 0
+                maximum: 4294967295
+              sequence:
+                type: "integer"
+                minimum: 0
+                maximum: 4294967295
+              metric:
+                type: "string"
+    History:
+      type: "object"
+      required: ["node_id","metric","sensor_id","from","to","items","next_cursor"]
+      properties:
+        node_id:
+          type: "string"
+        metric:
+          type: "string"
+        sensor_id:
+          type: ["string","null"]
+        from:
+          type: "string"
+          format: "date-time"
+          pattern: "Z$"
+        to:
+          type: "string"
+          format: "date-time"
+          pattern: "Z$"
+        items:
+          type: "array"
+          items:
+            type: "object"
+            required: ["sensor_id","value","unit","quality","measured_at","received_at","time_quality","boot_counter","sequence","effective_at"]
+            properties:
+              sensor_id:
+                type: "string"
+              value:
+                type: ["number","boolean","string","null"]
+              unit:
+                type: "string"
+              quality:
+                type: "string"
+                enum: ["good","uncertain","out_of_range","sensor_error"]
+              measured_at:
+                type: ["string","null"]
+                format: "date-time"
+                pattern: "Z$"
+              received_at:
+                type: "string"
+                format: "date-time"
+                pattern: "Z$"
+              time_quality:
+                type: "string"
+                enum: ["synced","unsynced"]
+              boot_counter:
+                type: "integer"
+                minimum: 0
+                maximum: 4294967295
+              sequence:
+                type: "integer"
+                minimum: 0
+                maximum: 4294967295
+              effective_at:
+                type: "string"
+                format: "date-time"
+                pattern: "Z$"
+        next_cursor:
+          type: ["string","null"]
+    Problem:
+      type: "object"
+      required: ["type","title","status","detail"]
+      properties:
+        type:
+          const: "about:blank"
+        title:
+          type: "string"
+        status:
+          type: "integer"
+        detail:
+          type: "string"
+    Health:
+      type: "object"
+      required: ["status"]
+      properties:
+        status:
+          const: "ok"
+    Ready:
+      type: "object"
+      required: ["status","checks"]
+      properties:
+        status:
+          const: "ready"
+        checks:
+          type: "object"
+          required: ["database","mqtt"]
+          properties:
+            database:
+              type: "boolean"
+            mqtt:
+              type: "boolean"
+    NotReady:
+      type: "object"
+      required: ["status","checks"]
+      properties:
+        status:
+          const: "not_ready"
+        checks:
+          type: "object"
+          required: ["database","mqtt"]
+          properties:
+            database:
+              type: "boolean"
+            mqtt:
+              type: "boolean"

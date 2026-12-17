@@ -1,0 +1,105 @@
+package httpapi
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"regexp"
+	"strconv"
+	"time"
+
+	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/store"
+)
+
+func limitParam(params url.Values, fallback, max int) (int, error) {
+	if !params.Has("limit") {
+		return fallback, nil
+	}
+	limit, err := strconv.Atoi(params.Get("limit"))
+	if err != nil || limit < 1 || limit > max {
+		return 0, fmt.Errorf("Limit must be an integer between 1 and %d", max)
+	}
+	return limit, nil
+}
+
+func decodeCursor(value string, destination any) bool {
+	data, err := base64.RawURLEncoding.Strict().DecodeString(value)
+	if err != nil || base64.RawURLEncoding.EncodeToString(data) != value {
+		return false
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(destination) == nil && decoder.Decode(new(any)) == io.EOF
+}
+
+func encodeCursor[T deviceCursor | historyCursor](value T) *string {
+	data, err := json.Marshal(value)
+	if err != nil {
+		// Values originate from the database and use JSON-compatible types.
+		return nil
+	}
+	cursor := base64.RawURLEncoding.EncodeToString(data)
+	return &cursor
+}
+
+var utcTimestamp = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$`)
+
+type historyCursor struct {
+	EffectiveAt *time.Time `json:"effective_at"`
+	ID          int64      `json:"id"`
+}
+
+func timeParam(params url.Values, key string, fallback time.Time) (time.Time, error) {
+	if !params.Has(key) {
+		return fallback, nil
+	}
+	value := params.Get(key)
+	parsed, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil || !utcTimestamp.MatchString(value) {
+		return time.Time{}, fmt.Errorf("%s must be an RFC3339 timestamp ending in Z", key)
+	}
+	return parsed, nil
+}
+
+func (a api) historyQuery(raw string, now time.Time) (store.HistoryQuery, error) {
+	var query store.HistoryQuery
+	params, err := url.ParseQuery(raw)
+	if err != nil {
+		return query, errors.New("Invalid query string")
+	}
+	query.Metric = params.Get("metric")
+	if _, ok := a.metrics[query.Metric]; !ok {
+		return query, errors.New("A metric from the registry is required")
+	}
+	if params.Has("sensor_id") {
+		sensor := params.Get("sensor_id")
+		query.SensorID = &sensor
+	}
+	query.To, err = timeParam(params, "to", now)
+	if err != nil {
+		return query, err
+	}
+	query.From, err = timeParam(params, "from", query.To.Add(-24*time.Hour))
+	if err != nil {
+		return query, err
+	}
+	if !query.From.Before(query.To) || query.To.Sub(query.From) > 31*24*time.Hour {
+		return query, errors.New("History range must be positive and at most 31 days")
+	}
+	query.Limit, err = limitParam(params, 500, 5000)
+	if err != nil {
+		return query, err
+	}
+	if params.Has("cursor") {
+		var cursor historyCursor
+		if !decodeCursor(params.Get("cursor"), &cursor) || cursor.EffectiveAt == nil || cursor.ID <= 0 {
+			return query, errors.New("Invalid cursor")
+		}
+		query.After = &store.HistoryPosition{EffectiveAt: *cursor.EffectiveAt, ID: cursor.ID}
+	}
+	return query, nil
+}

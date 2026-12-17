@@ -1,0 +1,178 @@
+[
+  {
+    "key": "temperature",
+    "display_name": "Temperature",
+    "canonical_unit": "Cel",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "humidity",
+    "display_name": "Humidity",
+    "canonical_unit": "%RH",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "pressure",
+    "display_name": "Pressure",
+    "canonical_unit": "hPa",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "dew_point",
+    "display_name": "Dew Point",
+    "canonical_unit": "Cel",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "illuminance",
+    "display_name": "Illuminance",
+    "canonical_unit": "lx",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "uv_index",
+    "display_name": "Uv Index",
+    "canonical_unit": "UVI",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "co2",
+    "display_name": "Co2",
+    "canonical_unit": "ppm",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "voc_index",
+    "display_name": "Voc Index",
+    "canonical_unit": "1",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "pm1",
+    "display_name": "Pm1",
+    "canonical_unit": "ug/m3",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "pm2_5",
+    "display_name": "Pm2 5",
+    "canonical_unit": "ug/m3",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "pm10",
+    "display_name": "Pm10",
+    "canonical_unit": "ug/m3",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "sound_level",
+    "display_name": "Sound Level",
+    "canonical_unit": "dB",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "soil_moisture",
+    "display_name": "Soil Moisture",
+    "canonical_unit": "%",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "water_level",
+    "display_name": "Water Level",
+    "canonical_unit": "mm",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "voltage",
+    "display_name": "Voltage",
+    "canonical_unit": "V",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "current",
+    "display_name": "Current",
+    "canonical_unit": "A",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "power",
+    "display_name": "Power",
+    "canonical_unit": "W",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "motion",
+    "display_name": "Motion",
+    "canonical_unit": "bool",
+    "data_type": "boolean",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "door_state",
+    "display_name": "Door State",
+    "canonical_unit": "bool",
+    "data_type": "boolean",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "rssi",
+    "display_name": "Rssi",
+    "canonical_unit": "dBm",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "uptime",
+    "display_name": "Uptime",
+    "canonical_unit": "s",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  },
+  {
+    "key": "free_heap",
+    "display_name": "Free Heap",
+    "canonical_unit": "By",
+    "data_type": "numeric",
+    "min_value": null,
+    "max_value": null
+  }
+]

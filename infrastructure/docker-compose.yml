@@ -1,0 +1,123 @@
+name: envirohub
+
+x-backend: &backend
+  image: envirohub-backend:local
+  build:
+    context: ..
+    dockerfile: backend/Dockerfile
+
+services:
+  mosquitto-init:
+    image: eclipse-mosquitto:2.0
+    user: "0:0"
+    environment:
+      MQTT_BACKEND_PASSWORD: ${MQTT_BACKEND_PASSWORD:?Set MQTT_BACKEND_PASSWORD}
+    volumes:
+      - mosquitto_secrets:/mosquitto/secrets
+    network_mode: none
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        touch /mosquitto/secrets/passwd
+        mosquitto_passwd -b /mosquitto/secrets/passwd svc-backend "$$MQTT_BACKEND_PASSWORD"
+        chown mosquitto:mosquitto /mosquitto/secrets /mosquitto/secrets/passwd
+        chmod 700 /mosquitto/secrets /mosquitto/secrets/passwd
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    depends_on:
+      mosquitto-init:
+        condition: service_completed_successfully
+    ports:
+      - "${MQTT_BIND_ADDR:-127.0.0.1}:1883:1883"
+    networks: [edge]
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_secrets:/mosquitto/secrets
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z -w 2 127.0.0.1 1883"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: envirohub
+      POSTGRES_DB: envirohub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    networks: [data]
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - backups:/backups
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "envirohub", "-d", "envirohub"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    command: ["migrate", "up"]
+    environment:
+      DATABASE_URL: &database_url "postgres://envirohub:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/envirohub?sslmode=disable"
+    networks: [data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    environment:
+      DATABASE_URL: *database_url
+      MQTT_URL: tcp://mosquitto:1883
+      MQTT_USERNAME: svc-backend
+      MQTT_PASSWORD: ${MQTT_BACKEND_PASSWORD:?Set MQTT_BACKEND_PASSWORD}
+      API_TOKEN: ${API_TOKEN:?Set API_TOKEN}
+      HTTP_ADDR: ":8080"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [edge, data]
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  simulator:
+    profiles: [sim]
+    build:
+      context: ..
+      dockerfile: tools/node-simulator/Dockerfile
+    command: ["--broker", "tcp://mosquitto:1883", "--cred-dir", "/creds"]
+    networks: [edge]
+    volumes:
+      - ../secrets/nodes:/creds:ro
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+
+networks:
+  edge:
+  data:
+    internal: true
+
+volumes:
+  pg_data:
+  mosquitto_data:
+  mosquitto_secrets:
+  backups:

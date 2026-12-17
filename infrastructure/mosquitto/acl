@@ -1,0 +1,12 @@
+pattern write env/v1/nodes/%u/telemetry
+pattern write env/v1/nodes/%u/status
+pattern write env/v1/nodes/%u/heartbeat
+pattern write env/v1/nodes/%u/metadata
+pattern write env/v1/nodes/%u/config/reported
+pattern write env/v1/nodes/%u/commands/ack
+pattern write env/v1/nodes/%u/events
+pattern read env/v1/nodes/%u/config/set
+pattern read env/v1/nodes/%u/commands
+
+user svc-backend
+topic read env/v1/nodes/+/#

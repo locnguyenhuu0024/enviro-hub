@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "node_id": "drybox-001",
+  "boot_id": "a81f29",
+  "boot_counter": 1,
+  "hardware": "esp32",
+  "firmware_version": "1.0.0",
+  "capabilities": {},
+  "sample_interval_sec": 60,
+  "sensors": [
+    {
+      "id": "aht20_internal",
+      "driver": "aht20",
+      "metrics": [
+        "temperature",
+        "humidity"
+      ]
+    }
+  ]
+}
