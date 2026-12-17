@@ -1,0 +1,99 @@
+# Task 13 — Flutter alert center and rule management
+
+Status: READY
+Agent Role: implementation_executor
+Executor Class: E2
+Target Model: gpt-6.2-sol
+Target Effort: low
+Target Route: gpt-6.2-sol / low
+Route Binding: EXPLICIT
+Parent Route Inheritance: FORBIDDEN
+Specification: `docs/agents/specs/2026-12-17-phase2-first-node-design.md`
+Plan: `docs/agents/plans/2026-12-17-phase2-first-node.md`
+Plan Steps: P13
+Requirements: REQ-015
+Acceptance Criteria: AC-016, AC-017
+
+## 1. Dispatch Compliance
+
+Dispatch per decision D-019: direct `codex exec` with explicit `--model gpt-6.2-sol` and `-c model_reasoning_effort=low`. The coordinator performs the pre/post `git status` scope check.
+
+Dispatch Route Status: PENDING
+Requested Model: gpt-6.2-sol
+Requested Effort: low
+Observed Effective Model: PENDING
+Observed Effective Effort: PENDING
+
+## 2. Objective
+
+Build the Alert center (firing/resolved, detail with notification statuses, ack, firing badge), rule management (list, create, edit, delete, enable/disable) and the Telegram status/test action in Settings.
+
+Done when: RED-010 then GREEN-010 proven, including a live CRUD integration test; build gate PASS.
+
+## 3. Preconditions
+
+Predecessors: T07 = PASS, T12 = PASS
+Required decisions: D-001..D-020, C-001..C-011 (decision ledger).
+Environment: Flutter 3.47.x on PATH; Xcode; Chrome. Docker running for the integration test. Missing toolchain => BLOCKED_ENVIRONMENT.
+
+## 4. Allowed Scope
+
+- `app/lib/**`, `app/test/**`, `app/integration_test/**`
+- `app/lib/l10n/*.arb`
+- `app/README.md`
+
+New configuration files in this list are authorized under D-020 (create only, no secrets).
+
+## 5. Forbidden Scope
+
+Do not:
+- read, search, or modify any pre-existing configuration/environment file (`.env*`, `infrastructure/docker-compose.yml`, `infrastructure/compose.test.yml`, `backend/Dockerfile`, root `.gitignore`, `go.work`, `infrastructure/mosquitto/**`), or anything under `secrets/`;
+- modify `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/*.md`, `docs/agents/**`, `.claude/**`, `scripts/ccb/**`, `tasks/**`;
+- modify files outside Allowed Scope, or change contracts fixed by the spec, OpenAPI, schemas or decision ledger;
+- add dependencies other than those named in spec §9 and this task;
+- print, log or commit any secret; commit, stage, push or otherwise alter Git state.
+
+## 6. Executor Contract
+
+1. Alert center from `/api/v1/alerts` with paging and state filter; detail shows rule snapshot, values, times, notification deliveries; ack via POST; realtime `alert`/`alert_state` events update the lists; firing count badge in navigation.
+2. Rules: list from `/api/v1/alert-rules`; the form follows REQ-006 validation on the client (metric from `/metrics` numeric only, node and sensor pickers from devices/latest, operator with automatic opposite recovery operator, hysteresis side check, durations as minutes in the UI stored as seconds, cooldown); server `errors[]` mapped to fields; 409 → reload and notify; confirm delete when the rule has an open alert.
+3. Settings: show `telegram_configured`; 'Send test message' → 202 success / 409 not configured message.
+4. Integration test on macOS against the local stack: create a rule, edit it, see it listed, delete it.
+
+Invariants: INV-001..INV-007 as applicable. Do not invent missing product semantics; return BLOCKED with evidence. For implementation-internal gaps, choose the simplest option and record it in the report.
+
+## 7. External Configuration / Environment Actions
+
+Planned action: none by agent. User-owned actions UO-01..UO-05 are in spec §17. Report any newly discovered action in the same format.
+
+## 8. Tests
+
+See the RED/GREEN sections below and plan §7.
+
+## 9. Mandatory Verification
+
+### RED
+Scenario/method: Widget tests first, observed failing: the form accepts a gt rule with recovery threshold above the threshold; a 409 on save is silently swallowed; deleting a rule with an open alert has no confirmation.
+Actual: PENDING
+Status: PENDING
+
+### GREEN
+Scenario/method: Widget tests green; `flutter test integration_test -d macos` CRUD test green against the local stack; build gates pass.
+Actual: PENDING
+Status: PENDING
+
+Verification ceiling: V2
+
+### Task Buildability Gate
+
+Required: YES
+Exact build command: `cd app && flutter analyze && flutter build web && flutter build macos --debug && flutter build ios --simulator --no-codesign`
+Result: PENDING
+
+## 10. Stop Conditions
+
+Return BLOCKED when repository evidence contradicts the contract, a decision is missing, the scope must be exceeded, or the toolchain is unavailable (BLOCKED_ENVIRONMENT).
+
+## 11. Coordinator Audit
+
+PENDING
