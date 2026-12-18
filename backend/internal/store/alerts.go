@@ -97,6 +97,27 @@ func (s *Store) Alert(ctx context.Context, id int64) (AlertEvent, error) {
 	return readAlert(ctx, s.pool, id)
 }
 
+type AlertEventDetail struct {
+	AlertEvent
+	Deliveries []NotificationDelivery `json:"deliveries"`
+}
+
+func (s *Store) AlertDetail(ctx context.Context, id int64) (AlertEventDetail, error) {
+	var detail AlertEventDetail
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{
+		IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly,
+	}, func(tx pgx.Tx) error {
+		event, err := readAlert(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		detail.AlertEvent = event
+		detail.Deliveries, err = readAlertDeliveries(ctx, tx, id)
+		return err
+	})
+	return detail, err
+}
+
 func (s *Store) AcknowledgeAlert(ctx context.Context, id int64) (AlertEvent, error) {
 	var event AlertEvent
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {

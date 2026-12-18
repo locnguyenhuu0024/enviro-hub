@@ -136,7 +136,10 @@ func TestTask06RulesAlertsAndTelegram(t *testing.T) {
 		resolvedEvent.ResolvedAt == nil || resolvedEvent.Revision != 2 {
 		t.Error("disable did not resolve the firing event")
 	}
-	if got := call("POST", alertPath+"/ack", secondURL+"/ack", "", 200); string(got) != string(resolved) {
+	resolvedFields := decodeTask06[map[string]any](t, resolved)
+	delete(resolvedFields, "deliveries")
+	got := call("POST", alertPath+"/ack", secondURL+"/ack", "", 200)
+	if !reflect.DeepEqual(decodeTask06[map[string]any](t, got), resolvedFields) {
 		t.Error("ack changed a resolved event")
 	}
 	call("PUT", rulePath, ruleURL, `{"version":2,`+validRuleBody[1:], 200)

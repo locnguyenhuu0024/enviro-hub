@@ -14,6 +14,36 @@ const (
 	telegramLease       = 30 * time.Second
 )
 
+type NotificationDelivery struct {
+	Channel       string     `json:"channel"`
+	Kind          string     `json:"kind"`
+	Status        string     `json:"status"`
+	Attempts      int        `json:"attempts"`
+	LastError     *string    `json:"last_error"`
+	CreatedAt     time.Time  `json:"created_at"`
+	NextAttemptAt *time.Time `json:"next_attempt_at"`
+	SentAt        *time.Time `json:"sent_at"`
+}
+
+func readAlertDeliveries(ctx context.Context, q ruleReader, id int64) ([]NotificationDelivery, error) {
+	rows, err := q.Query(ctx, `SELECT channel, kind, status, attempts, last_error, created_at, next_attempt_at, sent_at
+ FROM notification_deliveries WHERE alert_event_id=$1 ORDER BY created_at, id`, id)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.AppendRows([]NotificationDelivery{}, rows, func(row pgx.CollectableRow) (NotificationDelivery, error) {
+		delivery, err := pgx.RowToStructByPos[NotificationDelivery](row)
+		delivery.CreatedAt = delivery.CreatedAt.UTC()
+		for _, target := range []**time.Time{&delivery.NextAttemptAt, &delivery.SentAt} {
+			if *target != nil {
+				at := (*target).UTC()
+				*target = &at
+			}
+		}
+		return delivery, err
+	})
+}
+
 type TelegramDelivery struct {
 	ID         int64
 	Kind       string

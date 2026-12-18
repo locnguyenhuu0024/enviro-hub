@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"time"
@@ -8,6 +9,12 @@ import (
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/protocol"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/store"
 )
+
+type alertDetailStore interface {
+	AlertDetail(context.Context, int64) (store.AlertEventDetail, error)
+}
+
+var _ alertDetailStore = (*store.Store)(nil)
 
 type alertCursor struct {
 	TriggeredAt *time.Time `json:"triggered_at"`
@@ -101,7 +108,12 @@ func (a api) getAlert(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	event, err := a.store.Alert(r.Context(), id)
+	reader, ok := a.store.(alertDetailStore)
+	if !ok {
+		problem(w, http.StatusInternalServerError, "Could not access alert data")
+		return
+	}
+	event, err := reader.AlertDetail(r.Context(), id)
 	if err != nil {
 		alertProblem(w, err)
 		return

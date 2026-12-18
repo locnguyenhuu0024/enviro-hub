@@ -1,11 +1,11 @@
 # Implementation Plan: Phase 2 — First node and UI
 
-Status: APPROVED (r3, approved by the user 2026-12-18)
+Status: APPROVED (r4, approved by the user 2026-12-18)
 Date: 2026-12-17
 Tier: L
 Specification: `docs/agents/specs/2026-12-17-phase2-first-node-design.md`
 Decision Ledger: `docs/agents/decisions/2026-12-17-phase2-first-node-decisions.md`
-Plan ID: `PLAN-20261217-phase2-first-node-r3` (supersedes `-r2` and `-r1`; tasks T06, T07, T08, T09, T10, T11 were executed and audited under r1/r2 with unchanged contracts)
+Plan ID: `PLAN-20261217-phase2-first-node-r4` (supersedes `-r3`, `-r2` and `-r1`; tasks T06, T07, T08, T09, T10, T11 were executed and audited under r1/r2 with unchanged contracts)
 Owning checkout: `D:\working\Ca Nhan\enviro-hub` (Windows) @ `feature/phase2-first-node` (base `8b794af`). Moved from `/Users/locnguyen/projects/enviro-hub` (macOS) with user confirmation on 2026-12-18, from T07 onwards.
 
 ## 1. Objective
@@ -78,7 +78,7 @@ P11 (app foundation) ───────────────────�
 
 Execution order (CCB v0.10 allows one writer per checkout, so execution is serial):
 
-**T06 → T09 → T11 → T07 → T08 → T10 → T08b → T12 → T13** (r3 inserts T08b, D-021)
+**T06 → T09 → T11 → T07 → T08 → T10 → T08b → T12 → T06b → T13** (r3 inserts T08b, D-021; r4 inserts T06b, D-022)
 
 The three foundation tasks run first, so a failure in any stack surfaces early.
 
@@ -199,11 +199,12 @@ The plan has 8 tasks, above the Tier-L target of 2–5. Justification: three ind
 | T07 | P07 | REQ-007/008, AC-007/008 | T06 | E4 Sol/high | `backend/internal/{alerting,notify}/**`, `backend/internal/store/alerts*.go`, `backend/cmd/server/**`, `docs/adr/0009-*` |
 | T08 | P08 | REQ-010/011, AC-011/012 | T06, T07 | E3 Sol/medium | `backend/internal/{realtime,edge}/**`, `backend/internal/{httpapi,config,alerting}/**` (wiring), `backend/cmd/server/**`, `backend/go.mod`, `backend/go.sum` (go get only), `protocol/realtime.md`, `protocol/openapi.yaml`, `docs/adr/001{0,1}-*`, `infrastructure/README.md` |
 | T08b | P08 (r3) | REQ-011, REQ-014 (D-021), AC-012 | T08 | E2 Sol/low | `backend/internal/realtime/**`, `backend/internal/httpapi/*stream*_test.go`, `protocol/realtime.md`, `docs/adr/0010-realtime.md` |
+| T06b | P06 (r4) | REQ-009, REQ-015 (D-022), AC-010/016 | T06, T07 | E2 Sol/low | `backend/internal/store/alerts*.go`, `backend/internal/httpapi/alerts*.go` + tests, one assertion in `task06_integration_test.go` (CL-T06b-1), `protocol/openapi.yaml` |
 | T09 | P09 | REQ-001..004 (logic), AC-001..003 | — | E3 Sol/medium | `firmware/**` (core, test, skeleton), `protocol/fixtures/valid/*__fw-*.json` |
 | T10 | P10 | REQ-002/004, AC-001/004 | T09 | E4 Sol/high | `firmware/**` |
 | T11 | P11 | REQ-012/013/016, AC-013/014/018 | — | E3 Sol/medium | `app/**` |
 | T12 | P12 | REQ-014, AC-015/017 | T08, T08b, T11 | E3 Sol/medium | `app/**` |
-| T13 | P13 | REQ-015, AC-016/017 | T07, T12 | E2 Sol/low | `app/**` |
+| T13 | P13 | REQ-015, AC-016/017 | T07, T12, T06b | E2 Sol/low | `app/**` |
 
 ### Task Buildability Plan
 
@@ -213,6 +214,7 @@ The plan has 8 tasks, above the Tier-L target of 2–5. Justification: three ind
 | T07 | YES | backend module | same | self-contained |
 | T08 | YES | backend module | same | self-contained |
 | T08b | YES | backend module | same | self-contained |
+| T06b | YES | backend module | same | self-contained |
 | T09 | YES | firmware project | `cd firmware && pio run -e drybox_esp8266 -e drybox_esp32 && pio test -e native` | self-contained (minimal `main.cpp` stub that compiles) |
 | T10 | YES | firmware project | same | self-contained |
 | T11 | YES | app | `cd app && flutter analyze && flutter build web && flutter build macos --debug && flutter build ios --simulator --no-codesign` | self-contained |
@@ -238,5 +240,6 @@ The plan has 8 tasks, above the Tier-L target of 2–5. Justification: three ind
 | Revision | Change | Reason |
 |---|---|---|
 | r1 | Initial plan | Phase 2 planning |
+| r4 | Adds D-022 (delivery statuses on `GET /api/v1/alerts/{id}`) and task T06b (E2 Sol/low) before T13. | T13 attempt 1 BLOCKED: REQ-015 data missing from the API; approved by the user 2026-12-18 |
 | r3 | Adds D-021 (application-level ping/pong on `/api/v1/stream`) and task T08b (E2 Sol/low) before T12; T12 depends on T08b. | T12 attempt 1 BLOCKED: browsers cannot observe control pings; approved by the user 2026-12-18 |
 | r2 | Owning checkout moved to Windows; T12/T13 build gate becomes `flutter analyze && flutter test && flutter build web`; macOS/iOS builds and the macOS integration test (TEST-007, AC-017 live part) become PENDING_MAC, run on a Mac before merge. Code scope, ACs, executor routes unchanged. | Windows host has no Xcode; approved by the user 2026-12-18 |

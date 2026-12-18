@@ -213,7 +213,7 @@ paths:
         "200":
           description: "OK"
           content:
-            "application/json": {"schema":{"$ref":"#/components/schemas/AlertEvent"}}
+            "application/json": {"schema":{"$ref":"#/components/schemas/AlertEventDetail"}}
         "400": {"$ref":"#/components/responses/InvalidRequest"}
         "404": {"$ref":"#/components/responses/NotFound"}
         "401": {"$ref":"#/components/responses/Unauthorized"}
@@ -443,6 +443,25 @@ components:
         data_stale_since: {"type":["string","null"],"format":"date-time","pattern":"Z$"}
         acknowledged_at: {"type":["string","null"],"format":"date-time","pattern":"Z$"}
         revision: {"type":"integer","minimum":1}
+    NotificationDelivery:
+      type: "object"
+      required: ["channel","kind","status","attempts","last_error","created_at","next_attempt_at","sent_at"]
+      properties:
+        channel: {"type":"string","enum":["telegram"]}
+        kind: {"type":"string","enum":["fired","resolved","data_stale"]}
+        status: {"type":"string","enum":["pending","sending","sent","failed","suppressed"]}
+        attempts: {"type":"integer","minimum":0}
+        last_error: {"type":["string","null"],"description":"Stored delivery error or suppression code."}
+        created_at: {"type":"string","format":"date-time","pattern":"Z$"}
+        next_attempt_at: {"type":["string","null"],"format":"date-time","pattern":"Z$"}
+        sent_at: {"type":["string","null"],"format":"date-time","pattern":"Z$"}
+    AlertEventDetail:
+      allOf:
+        - {"$ref":"#/components/schemas/AlertEvent"}
+        - type: "object"
+          required: ["deliveries"]
+          properties:
+            deliveries: {"type":"array","items":{"$ref":"#/components/schemas/NotificationDelivery"}}
     AlertPage:
       type: "object"
       required: ["items","next_cursor"]

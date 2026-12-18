@@ -103,6 +103,14 @@ Decision:
 - Clients send `ping` every `heartbeat_sec`; any server message (including `pong`) resets the client silence timer.
 Impacts: REQ-011, REQ-014; `protocol/realtime.md`; ADR-0010; new task T08b before T12.
 
+### D-022 — Delivery statuses on the alert detail endpoint (user-approved 2026-12-18)
+Context: T13 attempt 1 found that REQ-015 ("detail including notification statuses") has no data source: `GET /api/v1/alerts/{id}` returns `AlertEvent` only, and REQ-009/OpenAPI (T06) never exposed `notification_deliveries`.
+Decision:
+- `GET /api/v1/alerts/{id}` returns a new schema `AlertEventDetail` = all `AlertEvent` fields plus `deliveries`: an array (possibly empty) of `{channel, kind, status, attempts, last_error, created_at, next_attempt_at, sent_at}` for that event, ordered by `created_at, id`. `last_error` is the stored code (`timeout|network|http_429|http_4xx|http_5xx|not_configured|cooldown|rule_notifications_disabled|...`) or null; nullable timestamps are null when unset. No token, chat id, URL or message text.
+- `GET /api/v1/alerts` (list), `POST /api/v1/alerts/{id}/ack` and the realtime `alert` payload are unchanged (`AlertEvent`). The app re-fetches the detail when it opens a detail view or receives an `alert` event for that id.
+- Additive only; no migration.
+Impacts: REQ-009, REQ-015; `protocol/openapi.yaml`; new task T06b before T13.
+
 ## Coordinator technical choices (non-product; approved with the plan)
 
 - C-001: Quality semantics shared by firmware and the rule engine: `good`, `uncertain` and `out_of_range` values are evaluated by rules. `sensor_error` (null value) counts as missing data, never as normal.
@@ -125,4 +133,5 @@ Impacts: REQ-011, REQ-014; `protocol/realtime.md`; ADR-0010; new task T08b befor
 |---|---|---|
 | r1 | Initial ledger | Phase 2 planning |
 | r2 | Added C-012 | T09 boot-counter contract gap |
+| r4 | Added D-022 (delivery statuses on alert detail) | T13 attempt 1 BLOCKED on missing delivery data; user-approved 2026-12-18 |
 | r3 | Added D-021 (application-level ping/pong) | T12 attempt 1 BLOCKED on browser-invisible control pings; user-approved 2026-12-18 |

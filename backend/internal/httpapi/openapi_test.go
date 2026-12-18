@@ -75,6 +75,11 @@ func (contractStore) Alert(_ context.Context, id int64) (store.AlertEvent, error
 	}, nil
 }
 
+func (c contractStore) AlertDetail(ctx context.Context, id int64) (store.AlertEventDetail, error) {
+	event, err := c.Alert(ctx, id)
+	return store.AlertEventDetail{AlertEvent: event, Deliveries: []store.NotificationDelivery{}}, err
+}
+
 func (c contractStore) AcknowledgeAlert(ctx context.Context, id int64) (store.AlertEvent, error) {
 	event, err := c.Alert(ctx, id)
 	if err != nil {
@@ -201,6 +206,22 @@ func TestOpenAPIResponses(t *testing.T) {
 		t.Fatalf("database failure produced HTTP %d: %s", res.Code, res.Body)
 	}
 	t.Run("Task06", func(t *testing.T) { testTask06OpenAPI(t, spec) })
+	t.Run("AlertDetail", func(t *testing.T) {
+		const path = "/api/v1/alerts/{id}"
+		res := request(handler, "/api/v1/alerts/1", auth)
+		assertOpenAPIResponse(t, spec, "GET", path, 200, res)
+		var detail map[string]json.RawMessage
+		if err := json.Unmarshal(res.Body.Bytes(), &detail); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(detail["deliveries"]); got != "[]" {
+			t.Errorf("deliveries = %q, want []", got)
+		}
+		schema := spec.Paths.Find(path).Get.Responses.Status(200).Value.Content["application/json"].Schema
+		if schema.Ref != "#/components/schemas/AlertEventDetail" {
+			t.Errorf("detail response schema = %q, want AlertEventDetail", schema.Ref)
+		}
+	})
 
 }
 
