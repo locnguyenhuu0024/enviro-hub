@@ -123,6 +123,27 @@ class HttpApiClient implements ApiClient {
     },
   );
 
+  Future<List<SeriesBucket>> series(
+    String id,
+    String metric, {
+    required String sensorId,
+    required DateTime from,
+    required DateTime to,
+    required int bucketSeconds,
+  }) => _get(
+    ['api', 'v1', 'devices', id, 'series'],
+    (json) => (json['items'] as List)
+        .cast<Json>()
+        .map(SeriesBucket.fromJson)
+        .toList(),
+    query: {
+      'metric': metric,
+      'sensor_id': sensorId,
+      'from': from.toUtc().toIso8601String(),
+      'to': to.toUtc().toIso8601String(),
+      'bucket_sec': '$bucketSeconds',
+    },
+  );
   Future<T> _get<T>(
     List<String> segments,
     T Function(Json) parse, {

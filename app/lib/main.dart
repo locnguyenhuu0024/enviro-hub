@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'core/api/api_client.dart';
-import 'core/api/dto.dart';
+import 'features/dashboard/dashboard_screen.dart';
 import 'core/config/settings_controller.dart';
 import 'core/ui/app_shell.dart';
 import 'core/ui/app_theme.dart';
-import 'core/ui/async_state_view.dart';
 import 'features/settings/settings_screen.dart';
 import 'l10n/app_strings.dart';
 
@@ -56,7 +54,7 @@ class _EnviroHubAppState extends ConsumerState<EnviroHubApp> {
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, _) => _Overview(settings: _settings),
+            builder: (_, _) => DashboardScreen(settings: _settings),
           ),
           GoRoute(
             path: '/settings',
@@ -95,73 +93,4 @@ class _EnviroHubAppState extends ConsumerState<EnviroHubApp> {
       routerConfig: _router,
     ),
   );
-}
-
-class _Overview extends ConsumerStatefulWidget {
-  const _Overview({required this.settings});
-  final SettingsController settings;
-
-  @override
-  ConsumerState<_Overview> createState() => _OverviewState();
-}
-
-class _OverviewState extends ConsumerState<_Overview> {
-  bool _loading = true;
-  Object? _error;
-  SystemInfo? _system;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSystem();
-  }
-
-  Future<void> _loadSystem() async {
-    final settings = widget.settings;
-    final current = settings.current;
-    final revision = settings.connectionRevision;
-    if (!settings.canOpenHome || current.baseUrl == null) return;
-    final client = HttpApiClient(
-      current.baseUrl!,
-      current.token,
-      ref.read(httpClientProvider),
-      onUnauthorized: () => settings.rejectCredentials(revision),
-    );
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final result = await client.system();
-      if (mounted) setState(() => _system = result);
-    } catch (error) {
-      if (mounted) setState(() => _error = error);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppStrings.of(context);
-    final system = _system;
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Text(
-          strings.text('overview'),
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 20),
-        AsyncStateView(
-          loading: _loading,
-          error: _error,
-          onRetry: _loadSystem,
-          data: system == null
-              ? null
-              : Text(strings.text('serverVersion', value: system.version)),
-        ),
-      ],
-    );
-  }
 }

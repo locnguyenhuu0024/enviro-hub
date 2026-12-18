@@ -42,5 +42,52 @@
   "secondsAgo": "{value} giây trước",
   "minutesAgo": "{value} phút trước",
   "hoursAgo": "{value} giờ trước",
-  "signalStrength": "Cường độ tín hiệu {value} trên 4 vạch"
+  "signalStrength": "Cường độ tín hiệu {value} trên 4 vạch",
+  "mixedContent": "Trang này dùng HTTPS. Hãy đặt URL máy chủ HTTPS để kết nối.",
+  "stream_connecting": "Đang kết nối cập nhật trực tiếp",
+  "stream_live": "Đã kết nối cập nhật trực tiếp",
+  "stream_reconnecting": "Đang kết nối lại cập nhật trực tiếp",
+  "stream_offline": "Cập nhật trực tiếp ngoại tuyến",
+  "retryNow": "Thử lại ngay",
+  "selectDevice": "Chọn thiết bị",
+  "loadMore": "Tải thêm thiết bị",
+  "metricHistory": "Lịch sử {value}",
+  "@metricHistory": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "backToDevice": "Quay lại thiết bị",
+  "history": "Lịch sử",
+  "range_hour": "1 giờ",
+  "range_day": "24 giờ",
+  "range_week": "7 ngày",
+  "partialHistory": "Lịch sử chưa đầy đủ vì đã đạt giới hạn năm trang.",
+  "noNumericSamples": "Không có mẫu số",
+  "historyMin": "Thấp nhất {value}",
+  "@historyMin": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "historyMax": "Cao nhất {value}",
+  "@historyMax": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "historyLast": "Mới nhất {value}",
+  "@historyLast": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  }
 }

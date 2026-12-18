@@ -107,8 +107,8 @@ class MetricReading {
       measuredAt = _optionalDate(json['measured_at']),
       receivedAt = DateTime.parse(json['received_at'] as String),
       timeQuality = json['time_quality'] as String,
-      bootCounter = json['boot_counter'] as int,
-      sequence = json['sequence'] as int,
+      bootCounter = json['boot_counter'] as int?,
+      sequence = json['sequence'] as int?,
       effectiveAt = _optionalDate(json['effective_at']);
 
   final String sensorId;
@@ -119,8 +119,8 @@ class MetricReading {
   final DateTime? measuredAt;
   final DateTime receivedAt;
   final String timeQuality;
-  final int bootCounter;
-  final int sequence;
+  final int? bootCounter;
+  final int? sequence;
   final DateTime? effectiveAt;
 }
 
@@ -202,4 +202,15 @@ class Readiness {
   final String status;
   final bool database;
   final bool mqtt;
+}
+
+class SeriesBucket {
+  SeriesBucket.fromJson(Json json)
+    : start = DateTime.parse(json['bucket_start'] as String),
+      min = (json['min'] as num?)?.toDouble(),
+      max = (json['max'] as num?)?.toDouble(),
+      average = (json['avg'] as num?)?.toDouble();
+
+  final DateTime start;
+  final double? min, max, average;
 }

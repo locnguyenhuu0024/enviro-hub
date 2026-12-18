@@ -8,6 +8,10 @@ class MetricRegistry {
 
   final Map<String, MetricType> _types;
 
+  bool isNumeric(MetricReading reading) =>
+      _types[reading.metric]?.dataType == MetricDataType.numeric ||
+      (_types[reading.metric] == null && reading.value is num);
+
   String label(MetricReading reading) =>
       _types[reading.metric]?.displayName ?? reading.metric;
 

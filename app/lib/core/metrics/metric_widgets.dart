@@ -246,11 +246,13 @@ class MetricGroups extends StatelessWidget {
     required this.registry,
     required this.readings,
     required this.state,
+    this.onHistory,
   });
 
   final MetricRegistry registry;
   final Iterable<MetricReading> readings;
   final DeviceState state;
+  final ValueChanged<MetricReading>? onHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -264,19 +266,33 @@ class MetricGroups extends StatelessWidget {
       }
     }
     final titleStyle = Theme.of(context).textTheme.titleLarge;
+    Iterable<Widget> tiles(MetricReading reading) sync* {
+      yield MetricValueTile(reading: reading, registry: registry, state: state);
+      if (onHistory != null && registry.isNumeric(reading)) {
+        yield Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: () => onHistory!(reading),
+            child: Text(
+              AppStrings.of(context)
+                  .text('metricHistory', value: registry.label(reading)),
+            ),
+          ),
+        );
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
         for (final group in groups.entries) ...[
           Text(group.key, style: titleStyle, semanticsLabel: group.key),
-          for (final reading in group.value)
-            MetricValueTile(reading: reading, registry: registry, state: state),
+          for (final reading in group.value) ...tiles(reading),
         ],
         if (health.isNotEmpty) ...[
           Text(AppStrings.of(context).text('deviceHealth'), style: titleStyle),
-          for (final reading in health)
-            MetricValueTile(reading: reading, registry: registry, state: state),
+          for (final reading in health) ...tiles(reading),
         ],
       ],
     );

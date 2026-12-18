@@ -84,5 +84,52 @@
         "type": "String"
       }
     }
+  },
+  "mixedContent": "This page uses HTTPS. Set an HTTPS server URL to connect.",
+  "stream_connecting": "Connecting to live updates",
+  "stream_live": "Live updates connected",
+  "stream_reconnecting": "Reconnecting live updates",
+  "stream_offline": "Live updates offline",
+  "retryNow": "Retry now",
+  "selectDevice": "Select a device",
+  "loadMore": "Load more devices",
+  "metricHistory": "History for {value}",
+  "@metricHistory": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "backToDevice": "Back to device",
+  "history": "History",
+  "range_hour": "1 hour",
+  "range_day": "24 hours",
+  "range_week": "7 days",
+  "partialHistory": "Partial history. The five-page limit was reached.",
+  "noNumericSamples": "No numeric samples",
+  "historyMin": "Min {value}",
+  "@historyMin": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "historyMax": "Max {value}",
+  "@historyMax": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "historyLast": "Last {value}",
+  "@historyLast": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
   }
 }
