@@ -144,9 +144,74 @@ class HttpApiClient implements ApiClient {
       'bucket_sec': '$bucketSeconds',
     },
   );
+
+  Future<List<AlertRule>> alertRules() =>
+      _get(['api', 'v1', 'alert-rules'], AlertRule.listFromJson);
+
+  Future<AlertRule> alertRule(int id) =>
+      _get(['api', 'v1', 'alert-rules', '$id'], AlertRule.fromJson);
+
+  Future<AlertRule> saveAlertRule(Json body, {int? id}) => _request(
+    ['api', 'v1', 'alert-rules', if (id != null) '$id'],
+    (response) => AlertRule.fromJson(_json(response)),
+    method: id == null ? 'POST' : 'PUT',
+    body: body,
+  );
+
+  Future<void> deleteAlertRule(int id) =>
+      _request(['api', 'v1', 'alert-rules', '$id'], (_) {}, method: 'DELETE');
+
+  Future<AlertPage> alerts({
+    required String state,
+    String? cursor,
+    int? limit,
+  }) => _get(
+    ['api', 'v1', 'alerts'],
+    AlertPage.fromJson,
+    query: {
+      'state': state,
+      'cursor': ?cursor,
+      if (limit != null) 'limit': '$limit',
+    },
+  );
+
+  Future<AlertDetail> alertDetail(int id) =>
+      _get(['api', 'v1', 'alerts', '$id'], AlertDetail.fromJson);
+
+  Future<AlertEvent> acknowledgeAlert(int id) => _request(
+    ['api', 'v1', 'alerts', '$id', 'ack'],
+    (response) => AlertEvent.fromJson(_json(response)),
+    method: 'POST',
+  );
+
+  Future<void> testTelegram() => _request(
+    ['api', 'v1', 'notifications', 'telegram', 'test'],
+    (_) {},
+    method: 'POST',
+  );
+
+  static Json _json(http.Response response) =>
+      jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+
   Future<T> _get<T>(
     List<String> segments,
     T Function(Json) parse, {
+    Map<String, String>? query,
+    bool authenticated = true,
+    int? acceptedStatus,
+  }) => _request(
+    segments,
+    (response) => parse(_json(response)),
+    query: query,
+    authenticated: authenticated,
+    acceptedStatus: acceptedStatus,
+  );
+
+  Future<T> _request<T>(
+    List<String> segments,
+    T Function(http.Response) parse, {
+    String method = 'GET',
+    Json? body,
     Map<String, String>? query,
     bool authenticated = true,
     int? acceptedStatus,
@@ -162,9 +227,13 @@ class HttpApiClient implements ApiClient {
       pathSegments: [...baseSegments, ...segments],
       queryParameters: query,
     );
-    final request = http.Request('GET', url)
+    final request = http.Request(method, url)
       ..followRedirects = false
       ..headers['Accept'] = 'application/json, application/problem+json';
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.bodyBytes = utf8.encode(jsonEncode(body));
+    }
     if (authenticated) request.headers['Authorization'] = 'Bearer $_token';
     final response = await _http
         .send(request)
@@ -179,7 +248,7 @@ class HttpApiClient implements ApiClient {
         response.statusCode != acceptedStatus) {
       throw _problem(response);
     }
-    return parse(jsonDecode(utf8.decode(response.bodyBytes)) as Json);
+    return parse(response);
   }
 
   ApiProblem _problem(http.Response response) {

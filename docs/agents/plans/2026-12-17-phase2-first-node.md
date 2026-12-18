@@ -1,12 +1,12 @@
 # Implementation Plan: Phase 2 — First node and UI
 
-Status: APPROVED (r4, approved by the user 2026-12-18)
+Status: APPROVED (r4 scope and acceptance approved 2026-12-18; r5 checkout transfer confirmed 2026-12-18)
 Date: 2026-12-17
 Tier: L
 Specification: `docs/agents/specs/2026-12-17-phase2-first-node-design.md`
 Decision Ledger: `docs/agents/decisions/2026-12-17-phase2-first-node-decisions.md`
-Plan ID: `PLAN-20261217-phase2-first-node-r4` (supersedes `-r3`, `-r2` and `-r1`; tasks T06, T07, T08, T09, T10, T11 were executed and audited under r1/r2 with unchanged contracts)
-Owning checkout: `D:\working\Ca Nhan\enviro-hub` (Windows) @ `feature/phase2-first-node` (base `8b794af`). Moved from `/Users/locnguyen/projects/enviro-hub` (macOS) with user confirmation on 2026-12-18, from T07 onwards.
+Plan ID: `PLAN-20261217-phase2-first-node-r5` (r4 product scope, acceptance criteria, and executor routes carry forward)
+Owning checkout: `/Users/locnguyen/projects/enviro-hub` (macOS) @ `feature/phase2-first-node` (base `8b794af`, resumed at `a970c2d`). The user confirmed the transfer from Windows and that no T13 executor remains active there. See D-023.
 
 ## 1. Objective
 
@@ -141,8 +141,8 @@ Detailed executor contracts live in the task files. In summary:
 | TEST-003 | AC-005, 006, 010 | unit + integration | `cd backend && go build ./... && go vet ./... && go test ./... && go test -tags integration ./...` |
 | TEST-004 | AC-007, 008 | unit + integration + race | TEST-003 + `go test -race ./internal/alerting/... ./internal/notify/...` |
 | TEST-005 | AC-011, 012 | unit + integration + race | TEST-003 + `go test -race ./internal/realtime/... ./internal/edge/...` |
-| TEST-006 | AC-013, 014, 016, 018 | unit/widget/build | r2 on Windows: `cd app && flutter analyze && flutter test && flutter build web`. `flutter build macos --debug && flutter build ios --simulator --no-codesign` (+ `flutter build apk --debug`, best-effort) become PENDING_MAC for T12/T13 |
-| TEST-007 | AC-015, 017 | integration (macOS; r2: PENDING_MAC — written by the executor, run on a Mac before merging to `main`) | `cd app && flutter test integration_test -d macos --dart-define=ENVIROHUB_URL=... --dart-define=ENVIROHUB_TOKEN=...`, against a stack started by the test script (token not printed) |
+| TEST-006 | AC-013, 014, 016, 018 | unit/widget/build | From `app/`: `flutter analyze`, `flutter test`, `flutter build web`, `flutter build macos --debug`, `flutter build ios --simulator --no-codesign`, and best-effort `flutter build apk --debug`. On r5 macOS, use `--no-pub` with the existing package resolution. |
+| TEST-007 | AC-015, 017 | integration (macOS) | `KEEP_STACK=0 bash app/integration_test/run_local.sh` from the repo root. The script starts the simulator and disposable Compose stack, passes the generated credential through the test process environment, and cleans up its containers and volumes (D-024). |
 | TEST-008 | Phase 1 regression | integration | `bash infrastructure/scripts/security-test.sh && bash infrastructure/scripts/e2e.sh` (final integration) |
 | TEST-009 | AC-019 | E2E | Coordinator-run simulator plus a short-duration rule. Fake Telegram via `TELEGRAM_API_BASE_URL`. Needs UO-03; otherwise reported as pending. |
 
@@ -150,6 +150,7 @@ Detailed executor contracts live in the task files. In summary:
 - Escalate when an ingest-path change touches Phase 1 tests, or when a race appears.
 - Full-suite ownership: CODEX_ONCE per task, plus a coordinator rerun at the final audit. There is no CI.
 - Hardware-in-loop (AC-004) and live Telegram (AC-009) are user-executed. Evidence required back: the checklist results and confirmation that the message was received. Completion of the corresponding AC is blocked until supplied. Other ACs are not blocked.
+- D-024 authorizes the repository test scripts for TEST-007 and TEST-008 to create one-time test credentials and clean up their disposable Docker volumes. Confirm the Docker project is empty before starting the scripts.
 
 ## 8. Migration / Data Plan
 
@@ -219,27 +220,38 @@ The plan has 8 tasks, above the Tier-L target of 2–5. Justification: three ind
 | T10 | YES | firmware project | same | self-contained |
 | T11 | YES | app | `cd app && flutter analyze && flutter build web && flutter build macos --debug && flutter build ios --simulator --no-codesign` | self-contained |
 | T12 | YES | app | r2: `cd app && flutter analyze && flutter test && flutter build web` (macOS/iOS builds PENDING_MAC) | self-contained |
-| T13 | YES | app | r2: same as T12 | self-contained |
+| T13 | YES | app | TEST-006 on macOS | self-contained |
 
 ## 14. Completion Gate
 
 - [x] planning workstream coverage gate PASS
-- [ ] every task PASS
-- [ ] every code-producing task passed its buildability gate
-- [ ] no compile-coupled broken boundaries
-- [ ] every AC has evidence, or is reported as pending user action (AC-004, AC-009, AC-019)
-- [ ] RED precedes GREEN in every task
+- [x] every task PASS
+- [x] every code-producing task passed its buildability gate
+- [x] no compile-coupled broken boundaries
+- [x] every AC has evidence, or is reported as pending user action (AC-004, AC-009, AC-019)
+- [x] RED precedes GREEN in every task
 - [ ] final integration (TEST-008, plus TEST-009 when UO-03 is applied) PASS
-- [ ] final diff matches approved scope
-- [ ] no protected configuration file read or modified by an agent outside D-020
+- [x] final diff matches approved scope
+- [ ] no protected configuration file read or modified by an agent outside D-020 and the disposable test script exception in D-024
 - [ ] UO-01…05 reported
-- [ ] r2 PENDING_MAC items run on a Mac before merging to `main`: `flutter build macos --debug`, `flutter build ios --simulator --no-codesign`, TEST-007 (`flutter test integration_test -d macos`) for T12 and T13
+- [x] r2 PENDING_MAC items verified on macOS: macOS debug and iOS simulator builds, plus both TEST-007 scenarios on the local disposable stack
+
+### r5 coordinator verification
+
+- App: 23/23 tests passed, including the five focused T13 widget tests. Analyzer found zero issues. Web, macOS debug, iOS simulator, and Android debug builds succeeded with `--no-pub`.
+- TEST-007: `KEEP_STACK=0 rtk test bash app/integration_test/run_local.sh` exited 0 after both the live dashboard and persisted rule CRUD scenarios. Two earlier runs exposed test locator issues that were corrected inside the integration test.
+- TEST-008: `KEEP_STACK=0 rtk test bash infrastructure/scripts/security-test.sh` and `KEEP_STACK=0 rtk test bash infrastructure/scripts/e2e.sh` exited 0.
+- Backend, protocol, and simulator: `rtk go build ./...`, `rtk go vet ./...`, and `rtk go test ./...` exited 0 in each module. In `backend/`, `env -u TEST_DATABASE_URL rtk go test -tags integration ./...` passed 152 tests against disposable PostgreSQL.
+- Firmware: `pio test -e native` passed 20/20 cases, and `pio run -e drybox_esp8266 -e drybox_esp32` exited 0.
+- The Go workspace build created an untracked `go.work.sum`. The coordinator removed it with explicit user authorization and without inspecting its contents.
+- Pending acceptance evidence: AC-004 physical node, AC-009 live Telegram, and AC-019 full-stack E2E after UO-03. The operator-owned actions and validation steps are in spec §17.
 
 ## 15. Change Log
 
 | Revision | Change | Reason |
 |---|---|---|
 | r1 | Initial plan | Phase 2 planning |
+| r5 | Records the transfer of ownership to the macOS checkout for T13 and final verification (D-023). The r4 implementation scope and acceptance criteria carry forward. | User confirmation on 2026-12-18 |
 | r4 | Adds D-022 (delivery statuses on `GET /api/v1/alerts/{id}`) and task T06b (E2 Sol/low) before T13. | T13 attempt 1 BLOCKED: REQ-015 data missing from the API; approved by the user 2026-12-18 |
 | r3 | Adds D-021 (application-level ping/pong on `/api/v1/stream`) and task T08b (E2 Sol/low) before T12; T12 depends on T08b. | T12 attempt 1 BLOCKED: browsers cannot observe control pings; approved by the user 2026-12-18 |
 | r2 | Owning checkout moved to Windows; T12/T13 build gate becomes `flutter analyze && flutter test && flutter build web`; macOS/iOS builds and the macOS integration test (TEST-007, AC-017 live part) become PENDING_MAC, run on a Mac before merge. Code scope, ACs, executor routes unchanged. | Windows host has no Xcode; approved by the user 2026-12-18 |

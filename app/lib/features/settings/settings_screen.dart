@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,6 +36,82 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _storageFailed = false;
   SystemInfo? _tested;
   Object? _error;
+  SystemInfo? _savedSystem;
+  Object? _telegramStatusError, _telegramError;
+  bool _loadingTelegramStatus = false, _sendingTelegram = false;
+  bool? _telegramConfigured;
+  String? _telegramMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.settings.canOpenHome) unawaited(_loadTelegramStatus());
+  }
+
+  bool get _usesSavedConnection =>
+      widget.settings.canOpenHome &&
+      parseServerUrl(_url.text) == widget.settings.current.baseUrl &&
+      _token.text.trim() == widget.settings.current.token;
+
+  HttpApiClient _connectionClient() => HttpApiClient(
+    parseServerUrl(_url.text)!,
+    _token.text.trim(),
+    ref.read(httpClientProvider),
+  );
+
+  Future<void> _loadTelegramStatus() async {
+    if (!_usesSavedConnection || _loadingTelegramStatus) return;
+    setState(() {
+      _loadingTelegramStatus = true;
+      _telegramStatusError = null;
+    });
+    final revision = widget.settings.connectionRevision;
+    try {
+      final system = await _connectionClient().system();
+      if (mounted && revision == widget.settings.connectionRevision) {
+        setState(() => _savedSystem = system);
+      }
+    } catch (error) {
+      if (mounted && revision == widget.settings.connectionRevision) {
+        setState(() => _telegramStatusError = error);
+      }
+    } finally {
+      if (mounted) setState(() => _loadingTelegramStatus = false);
+    }
+  }
+
+  Future<void> _sendTelegramTest() async {
+    if (_sendingTelegram || !_form.currentState!.validate()) return;
+    final client = _connectionClient();
+    setState(() {
+      _sendingTelegram = true;
+      _telegramMessage = null;
+      _telegramError = null;
+    });
+    try {
+      await client.testTelegram();
+      if (mounted) {
+        setState(() {
+          _telegramConfigured = true;
+          _telegramMessage = 'telegramTestQueued';
+        });
+      }
+    } on ApiProblem catch (error) {
+      if (!mounted) return;
+      setState(() {
+        if (error.status == 409) {
+          _telegramConfigured = false;
+          _telegramMessage = 'telegramTestUnavailable';
+        } else {
+          _telegramError = error;
+        }
+      });
+    } catch (error) {
+      if (mounted) setState(() => _telegramError = error);
+    } finally {
+      if (mounted) setState(() => _sendingTelegram = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -45,15 +123,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void _edited() => setState(() {
     _tested = null;
     _error = null;
+    _telegramConfigured = null;
+    _telegramMessage = null;
+    _telegramError = null;
   });
 
   Future<void> _testConnection() async {
     if (!_form.currentState!.validate()) return;
-    final client = HttpApiClient(
-      parseServerUrl(_url.text)!,
-      _token.text.trim(),
-      ref.read(httpClientProvider),
-    );
+    final client = _connectionClient();
     setState(() {
       _testing = true;
       _error = null;
@@ -64,7 +141,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         throw const FormatException('Invalid health response');
       }
       final system = await client.system();
-      if (mounted) setState(() => _tested = system);
+      if (mounted) {
+        setState(() {
+          _tested = system;
+          _telegramConfigured = null;
+          _telegramMessage = null;
+          _telegramError = null;
+        });
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -118,8 +202,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final strings = AppStrings.of(context);
       final url = parseServerUrl(_url.text);
       final insecure = url != null && isPublicHttp(url);
-      final busy = _testing || _saving;
+      final busy = _testing || _saving || _sendingTelegram;
       final system = _tested;
+      final telegram = system ?? (_usesSavedConnection ? _savedSystem : null);
       final problem = _error;
       final probeError = problem == null || problem is ApiProblem
           ? problem
@@ -225,6 +310,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ),
                           ],
                         ),
+                      ),
+              ),
+            if (telegram != null || _usesSavedConnection)
+              AsyncStateView(
+                loading: _loadingTelegramStatus || _sendingTelegram,
+                error:
+                    _telegramError ??
+                    (telegram == null ? _telegramStatusError : null),
+                onRetry: busy
+                    ? null
+                    : (telegram == null
+                          ? _loadTelegramStatus
+                          : _sendTelegramTest),
+                data: telegram == null
+                    ? null
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 8,
+                        children: [
+                          Text(
+                            strings.text(
+                              (_telegramConfigured ??
+                                      telegram.telegramConfigured)
+                                  ? 'telegramConfigured'
+                                  : 'telegramNotConfigured',
+                            ),
+                          ),
+                          OutlinedButton(
+                            onPressed: busy || insecure
+                                ? null
+                                : _sendTelegramTest,
+                            child: Text(strings.text('sendTelegramTest')),
+                          ),
+                          if (_telegramMessage case final message?)
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(strings.text(message)),
+                            ),
+                        ],
                       ),
               ),
           ],

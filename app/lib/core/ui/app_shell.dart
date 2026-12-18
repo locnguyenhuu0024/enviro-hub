@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../l10n/app_strings.dart';
 
@@ -7,24 +6,36 @@ class AppShell extends StatelessWidget {
   const AppShell({
     super.key,
     required this.child,
-    required this.settingsSelected,
+    required this.selected,
+    required this.select,
+    this.firingCount = 0,
   });
 
   final Widget child;
-  final bool settingsSelected;
+  final int selected;
+  final ValueChanged<int> select;
+  final int firingCount;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
     final overview = strings.text('overview');
     final settings = strings.text('settings');
-    final selected = settingsSelected ? 1 : 0;
-    void select(int index) => context.go(index == 0 ? '/' : '/settings');
+    final alerts = strings.text('alerts');
+    final alertIcon = Badge(
+      isLabelVisible: firingCount > 0,
+      label: Semantics(
+        label: strings.text('firingBadge', value: '$firingCount'),
+        excludeSemantics: true,
+        child: Text('$firingCount'),
+      ),
+      child: const Icon(Icons.notifications_outlined),
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final useRail = constraints.maxWidth >= 600;
-        Widget bottomDestination(IconData icon, String label, int index) {
+        Widget bottomDestination(Widget icon, String label, int index) {
           final color = selected == index
               ? Theme.of(context).colorScheme.primary
               : null;
@@ -43,7 +54,10 @@ class AppShell extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, color: color),
+                    IconTheme.merge(
+                      data: IconThemeData(color: color),
+                      child: icon,
+                    ),
                     Text(label, textAlign: TextAlign.center),
                   ],
                 ),
@@ -61,11 +75,16 @@ class AppShell extends StatelessWidget {
                   child: Row(
                     children: [
                       bottomDestination(
-                        Icons.space_dashboard_outlined,
+                        const Icon(Icons.space_dashboard_outlined),
                         overview,
                         0,
                       ),
-                      bottomDestination(Icons.settings_outlined, settings, 1),
+                      bottomDestination(alertIcon, alerts, 1),
+                      bottomDestination(
+                        const Icon(Icons.settings_outlined),
+                        settings,
+                        2,
+                      ),
                     ],
                   ),
                 ),
@@ -80,6 +99,10 @@ class AppShell extends StatelessWidget {
                         NavigationRailDestination(
                           icon: const Icon(Icons.space_dashboard_outlined),
                           label: Text(overview),
+                        ),
+                        NavigationRailDestination(
+                          icon: alertIcon,
+                          label: Text(alerts),
                         ),
                         NavigationRailDestination(
                           icon: const Icon(Icons.settings_outlined),

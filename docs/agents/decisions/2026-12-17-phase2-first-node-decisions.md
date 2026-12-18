@@ -111,6 +111,14 @@ Decision:
 - Additive only; no migration.
 Impacts: REQ-009, REQ-015; `protocol/openapi.yaml`; new task T06b before T13.
 
+### D-023 — Transfer Phase 2 ownership back to macOS (user-confirmed 2026-12-18)
+
+Decision: Resume T13 and Phase 2 verification in `/Users/locnguyen/projects/enviro-hub` on `feature/phase2-first-node` at `a970c2d`. The user confirmed there is no active T13 executor on Windows. Retain the r4 product scope and E2 Sol/low route. The approved macOS verification can run on this host.
+
+### D-024 — Disposable integration test artifacts (user-confirmed 2026-12-18)
+
+Decision: The coordinator may run the repository scripts for TEST-007 and TEST-008 and let them create disposable test credentials under `secrets/` and remove volumes created for the disposable test stack. The scripts use the test credentials as opaque inputs. Production and operator-owned credentials, configuration, and volumes remain outside this authorization.
+
 ## Coordinator technical choices (non-product; approved with the plan)
 
 - C-001: Quality semantics shared by firmware and the rule engine: `good`, `uncertain` and `out_of_range` values are evaluated by rules. `sensor_error` (null value) counts as missing data, never as normal.
@@ -134,4 +142,5 @@ Impacts: REQ-009, REQ-015; `protocol/openapi.yaml`; new task T06b before T13.
 | r1 | Initial ledger | Phase 2 planning |
 | r2 | Added C-012 | T09 boot-counter contract gap |
 | r4 | Added D-022 (delivery statuses on alert detail) | T13 attempt 1 BLOCKED on missing delivery data; user-approved 2026-12-18 |
+| r5 | Added D-023 (owning checkout transfer) | User-confirmed 2026-12-18 |
 | r3 | Added D-021 (application-level ping/pong) | T12 attempt 1 BLOCKED on browser-invisible control pings; user-approved 2026-12-18 |

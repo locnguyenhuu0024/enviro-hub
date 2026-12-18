@@ -13,11 +13,17 @@ import '../../core/realtime/visibility_stub.dart'
     if (dart.library.js_interop) '../../core/realtime/visibility_web.dart';
 import '../../core/ui/async_state_view.dart';
 import '../../l10n/app_strings.dart';
+import '../alerts/alert_activity.dart';
 import 'history_screen.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
-  const DashboardScreen({super.key, required this.settings});
+  const DashboardScreen({
+    super.key,
+    required this.settings,
+    this.alertActivity,
+  });
   final SettingsController settings;
+  final AlertActivity? alertActivity;
 
   @override
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
@@ -86,7 +92,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       final client = StreamRealtimeClient(
         open: () => open(uri),
         credential: _settings.token,
-        reload: () => _load(throwOnError: true),
+        reload: () async {
+          try {
+            await _load(throwOnError: true);
+          } finally {
+            if (mounted) widget.alertActivity?.refresh(resync: true);
+          }
+        },
         onEvent: _onEvent,
         onUnauthorized: _reject,
       );
@@ -107,6 +119,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         );
       }
       // REST remains usable while the stream is unreachable.
+      widget.alertActivity?.refresh();
       await _load();
       if (mounted) unawaited(client.connect());
     } catch (error) {
@@ -200,6 +213,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   void _onEvent(RealtimeEvent event) {
+    if (event.type == 'alert' || event.type == 'alert_state') {
+      final payload = event.data['event'];
+      final id = payload is Json ? payload['id'] : null;
+      widget.alertActivity?.refresh(id: id is int ? id : null);
+      return;
+    }
     final node = event.data['node_id'];
     if (node is! String || !_devices.containsKey(node)) return;
     if (event.type == 'measurement') {

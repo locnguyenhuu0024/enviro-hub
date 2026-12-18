@@ -214,3 +214,107 @@ class SeriesBucket {
   final DateTime start;
   final double? min, max, average;
 }
+
+class AlertRule {
+  AlertRule.fromJson(Json json)
+    : id = json['id'] as int,
+      version = json['version'] as int,
+      input = Map.unmodifiable({
+        for (final field in _inputFields) field: json[field],
+      }),
+      hasOpenAlert = _items(
+        json['states'],
+        (state) => state['active_event_id'] as int?,
+      ).any((id) => id != null);
+
+  static const _inputFields = [
+    'name',
+    'node_id',
+    'sensor_id',
+    'metric',
+    'enabled',
+    'notify_telegram',
+    'operator',
+    'threshold',
+    'duration_sec',
+    'recovery',
+    'cooldown_sec',
+  ];
+
+  static List<AlertRule> listFromJson(Json json) =>
+      _items(json['items'], AlertRule.fromJson);
+
+  final int id, version;
+  final Json input;
+  final bool hasOpenAlert;
+  String get name => input['name'] as String;
+  bool get enabled => input['enabled'] as bool;
+}
+
+class AlertEvent {
+  AlertEvent.fromJson(Json json)
+    : id = json['id'] as int,
+      revision = json['revision'] as int,
+      snapshot = json['rule_snapshot'] as Json,
+      nodeId = json['node_id'] as String,
+      sensorId = json['sensor_id'] as String,
+      metric = json['metric'] as String,
+      unit = json['unit'] as String,
+      state = json['state'] as String,
+      triggeredAt = DateTime.parse(json['triggered_at'] as String),
+      triggerEffectiveAt = DateTime.parse(
+        json['trigger_effective_at'] as String,
+      ),
+      triggerValue = json['trigger_value'] as num,
+      resolvedAt = _optionalDate(json['resolved_at']),
+      resolution = json['resolution'] as String?,
+      resolveValue = json['resolve_value'] as num?,
+      staleSince = _optionalDate(json['data_stale_since']),
+      acknowledgedAt = _optionalDate(json['acknowledged_at']);
+
+  final int id, revision;
+  final Json snapshot;
+  final String nodeId, sensorId, metric, unit, state;
+  final DateTime triggeredAt, triggerEffectiveAt;
+  final DateTime? resolvedAt, staleSince, acknowledgedAt;
+  final num triggerValue;
+  final num? resolveValue;
+  final String? resolution;
+  String get name => snapshot['name'] as String? ?? metric;
+}
+
+class AlertDetail {
+  AlertDetail.fromJson(Json json)
+    : event = AlertEvent.fromJson(json),
+      deliveries = _items(json['deliveries'], NotificationDelivery.fromJson);
+
+  final AlertEvent event;
+  final List<NotificationDelivery> deliveries;
+}
+
+class NotificationDelivery {
+  NotificationDelivery.fromJson(Json json)
+    : channel = json['channel'] as String,
+      kind = json['kind'] as String,
+      status = json['status'] as String,
+      attempts = json['attempts'] as int,
+      lastError = json['last_error'] as String?,
+      createdAt = DateTime.parse(json['created_at'] as String),
+      nextAttemptAt = _optionalDate(json['next_attempt_at']),
+      sentAt = _optionalDate(json['sent_at']);
+
+  final String channel, kind, status;
+  final int attempts;
+  final String? lastError;
+  final DateTime createdAt;
+  final DateTime? nextAttemptAt, sentAt;
+}
+
+class AlertPage {
+  AlertPage.fromJson(Json json)
+    : items = _items(json['items'], AlertEvent.fromJson),
+      nextCursor = json['next_cursor'] as String?;
+
+  final List<AlertEvent> items;
+  final String? nextCursor;
+}
