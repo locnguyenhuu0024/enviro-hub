@@ -1,6 +1,6 @@
 # Task 10 — Firmware platform layer, drybox app and hardware checklist
 
-Status: READY
+Status: PASS (AC-004 BLOCKED_HARDWARE, user-executed)
 Agent Role: implementation_executor
 Executor Class: E4
 Target Model: gpt-6.2-sol
@@ -18,11 +18,11 @@ Acceptance Criteria: AC-001, AC-004
 
 Dispatch per decision D-019: direct `codex exec` with explicit `--model gpt-6.2-sol` and `-c model_reasoning_effort=high`. The coordinator performs the pre/post `git status` scope check.
 
-Dispatch Route Status: PENDING
+Dispatch Route Status: UNVERIFIABLE
 Requested Model: gpt-6.2-sol
 Requested Effort: high
-Observed Effective Model: PENDING
-Observed Effective Effort: PENDING
+Observed Effective Model: UNVERIFIABLE
+Observed Effective Effort: UNVERIFIABLE
 
 ## 2. Objective
 
@@ -79,13 +79,13 @@ See the RED/GREEN sections below and plan §7.
 
 ### RED
 Scenario/method: Native tests first for the extractable integration logic (connect-sequence ordering metadata → status → drain; outbox drain only after ack; placeholder config → no connect attempt; first-reading `uncertain`), observed failing before implementation.
-Actual: PENDING
-Status: PENDING
+Actual: Attempt 2 (CL-T10-3): `pio test -e native --without-testing` built, `.pio/build/native/program.exe` exited 5 — 20 tests, 5 failures (announcement order, PUBACK retention, placeholder behaviour, restart timing, sensor sampling); the 15 T09 tests passed.
+Status: PASS
 
 ### GREEN
 Scenario/method: Those tests green; `pio run -e drybox_esp8266 -e drybox_esp32` succeeds; `pio test -e native` green; README checklist present. HIL: BLOCKED_HARDWARE (user-executed, AC-004).
-Actual: PENDING
-Status: PENDING
+Actual: Executor: same commands exit 0, 20/20. Coordinator rerun outside the sandbox: `pio test -e native` 20/20 PASSED; `pio run -e drybox_esp8266 -e drybox_esp32` both SUCCESS without `secrets.h` (ESP8266 RAM 47.7 % / flash 31.5 %, ESP32 RAM 16.5 % / flash 60.6 %); `cd protocol && go test ./...` ok. README hardware checklist present (10 steps). HIL: BLOCKED_HARDWARE (AC-004, user-executed).
+Status: PASS
 
 Verification ceiling: V2
 
@@ -93,7 +93,7 @@ Verification ceiling: V2
 
 Required: YES
 Exact build command: `cd firmware && pio run -e drybox_esp8266 -e drybox_esp32 && pio test -e native`
-Result: PENDING
+Result: PASS (coordinator rerun, exit 0)
 
 ## 10. Stop Conditions
 
@@ -101,4 +101,18 @@ Return BLOCKED when repository evidence contradicts the contract, a decision is 
 
 ## 11. Coordinator Audit
 
-PENDING
+Owning checkout: `D:\working\Ca Nhan\enviro-hub` @ `feature/phase2-first-node`, base HEAD `fd1747c`. Toolchain installed with user approval on 2026-12-18: PlatformIO Core 6.2.0 (pip), MinGW-w64 gcc 16.2 (winget WinLibs UCRT).
+Attempts: 2. a1 BLOCKED_ENVIRONMENT (sandbox cannot open the PlatformIO output named pipe; CL-T10-1 fixture fix applied and kept). a2 COMPLETED after CL-T10-3.
+Pre-existing defect found at baseline: T09 `FIXTURE_DIR` expanded with Windows backslashes (escape sequences), so two golden tests could not open fixtures on Windows; fixed in-scope in `firmware/test/test_core/test_core.cpp` (FIXTURE_DIR first, `__FILE__`-relative fallback). `platformio.ini` unchanged.
+Scope: PASS — changed paths: `firmware/README.md`, `firmware/devices/drybox/src/main.cpp`, `firmware/lib/enviro_node/src/{board,network,sensors,storage}/**`, `firmware/test/test_core/test_core.cpp`. No `secrets.h`, no core change, no new library, no protected file.
+Acceptance: AC-001 PASS (both board builds and native suite; placeholder config builds and never connects). AC-004 BLOCKED_HARDWARE (10-step checklist in `firmware/README.md`; requires UO-05 and the physical node).
+Code review: LittleFS (ESP8266) / NVS (ESP32) boot store; 256dpi MQTT with retained QoS1 LWT, keepalive 30 s, 3 s TCP and command timeouts; connect sequence metadata → status online (boot-counter reason once) → outbox drain with ack only after PUBACK (one QoS1 publish per loop tick, within the ≤ 10 bound); heartbeat QoS0 every 60 s; restart after 60 min without a session; DHT11 read every 60 s with one 2.1 s retry, first reading `uncertain`; placeholder logs every 10 s.
+Executor choices accepted: one outbox sample per tick; Wi-Fi attempt timeout 15 s before backoff; broker address as LAN IPv4 per UO-05.
+Task buildability gate: PASS. Dispatch route compliance: UNVERIFIABLE (explicit gpt-6.2-sol/high, D-019). Parent route inheritance: NO. Route assessment: FIT (a1 was environment, not capability).
+Verdict: PASS
+
+## 12. Coordinator Clarifications (pre-dispatch, 2026-12-18; precedence: decision ledger > spec > this section > task body)
+
+- CL-T10-1 (environment portability, observed by the coordinator on the Windows owning checkout): `pio test -e native` fails at baseline because `platformio.ini` defines `-DFIXTURE_DIR="${PROJECT_DIR}/../protocol/fixtures/valid"`, and `${PROJECT_DIR}` expands with backslashes (`D:\working\Ca Nhan\...`), which the compiler treats as escape sequences, so `telemetryGoldens`/`otherGoldens` cannot open the fixtures. `platformio.ini` stays out of scope. Fix it inside `firmware/test/**` only: open fixtures through a helper that tries `FIXTURE_DIR` first and, if that fails, resolves `protocol/fixtures/valid` relative to the test source (`__FILE__`, resolved against the current directory when relative). Golden semantics must not change; fixtures are CRLF in this checkout (`core.autocrlf=true`), so comparisons must stay parse-based. The native suite must pass on Windows (MinGW-w64 gcc 16.2) and remain portable to macOS/Linux.
+- CL-T10-2 (environment): PlatformIO Core 6.2.0 and MinGW-w64 gcc are installed; both ESP toolchains are present after the coordinator's baseline build. The executor sandbox cannot reach Docker (not needed for this task).
+- CL-T10-3 (answers attempt-1 BLOCKED_ENVIRONMENT): inside the executor sandbox `pio test -e native` cannot open the Windows named pipe PlatformIO uses for output capture (WinError 5). The coordinator verified outside the sandbox that `pio test -e native` passes 15/15 with the attempt-1 CL-T10-1 fix. For RED/GREEN inside the sandbox, build with `pio test -e native --without-testing` and run `.pio/build/native/program.exe` directly; record its Unity summary as evidence. Do not return BLOCKED for the named-pipe limitation. The coordinator reruns the real `pio test -e native` during audit.

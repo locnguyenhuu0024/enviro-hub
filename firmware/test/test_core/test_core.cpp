@@ -1,6 +1,7 @@
 #include <unity.h>
 
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -8,6 +9,8 @@
 
 #include <ArduinoJson.h>
 #include "core/core.h"
+#include "network/link.h"
+#include "sensors/sampler.h"
 
 using namespace enviro;
 
@@ -53,8 +56,17 @@ JsonDocument parse(const std::string& input) {
     return json;
 }
 
+std::ifstream openFixture(const char* filename) {
+    namespace fs = std::filesystem;
+    std::ifstream input(fs::path(FIXTURE_DIR) / filename);
+    if (input.is_open()) return input;
+
+    const auto source = fs::absolute(__FILE__);
+    return std::ifstream(source.parent_path() / "../../../protocol/fixtures/valid" / filename);
+}
+
 JsonDocument fixture(const char* filename) {
-    std::ifstream input(std::string(FIXTURE_DIR) + "/" + filename);
+    auto input = openFixture(filename);
     TEST_ASSERT_TRUE_MESSAGE(input.is_open(), filename);
     JsonDocument json;
     TEST_ASSERT_FALSE_MESSAGE(deserializeJson(json, input), filename);
@@ -352,6 +364,151 @@ void bootReadbackAndSaturation() {
     TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, partial.counter);
     TEST_ASSERT_EQUAL_STRING("boot_counter_unpersisted", partial.reason);
 }
+
+class FakeLink : public LinkIo {
+public:
+    uint64_t now() override { return clock; }
+    uint32_t random() override { return UINT32_MAX; }
+    bool wifiReady() override { return wifi; }
+    void startWifi() override { ++wifiStarts; }
+    void stopWifi() override { wifi = false; }
+    ConnectResult connectMqtt() override { ++mqttStarts; return ConnectResult::Connected; }
+    bool pollMqtt() override { return true; }
+    void abortMqtt() override {}
+    bool publish(Message message, const Sample* sample) override {
+        messages.push_back(message);
+        if (sample) sequences.push_back(sample->sequence);
+        return sample ? ack : announce;
+    }
+    void reportPlaceholder() override { ++reports; }
+    void restart() override { ++restarts; }
+
+    uint64_t clock = 0;
+    bool wifi = true;
+    bool ack = false;
+    bool announce = true;
+    unsigned wifiStarts = 0;
+    unsigned mqttStarts = 0;
+    unsigned reports = 0;
+    unsigned restarts = 0;
+    std::vector<Message> messages;
+    std::vector<uint32_t> sequences;
+};
+
+void linkAnnouncesBeforeDraining() {
+    FakeLink io;
+    Outbox outbox;
+    outbox.push({123, 4, 25, 30, Quality::Good, Quality::Good, false});
+    Link link(io, outbox, false);
+    io.announce = false;
+    for (int i = 0; i < 5; ++i) link.tick();
+    TEST_ASSERT_EQUAL_UINT32(1, io.messages.size());
+    TEST_ASSERT_TRUE(io.messages[0] == Message::Metadata);
+    io.announce = true;
+    io.clock = 1000;
+    for (int i = 0; i < 6; ++i) link.tick();
+    TEST_ASSERT_EQUAL_UINT32(4, io.messages.size());
+    TEST_ASSERT_TRUE(io.messages[1] == Message::Metadata);
+    TEST_ASSERT_TRUE(io.messages[2] == Message::Online);
+    TEST_ASSERT_TRUE(io.messages[3] == Message::Telemetry);
+}
+
+void linkKeepsSampleUntilAck() {
+    FakeLink io;
+    Outbox outbox;
+    for (uint32_t i = 0; i <= 12; ++i) {
+        outbox.push({123, i, 25, 30, Quality::Good, Quality::Good, true});
+    }
+    Link link(io, outbox, false);
+    for (int i = 0; i < 6; ++i) link.tick();
+    TEST_ASSERT_EQUAL_UINT32(1, io.sequences.size());
+    TEST_ASSERT_EQUAL_UINT32(13, outbox.size());
+    io.ack = true;
+    io.clock = 1000;
+    for (int i = 0; i < 5; ++i) link.tick();
+    TEST_ASSERT_TRUE(io.sequences.size() >= 2);
+    TEST_ASSERT_EQUAL_UINT32(0, io.sequences[1]);
+    const auto before = outbox.size();
+    link.tick();
+    TEST_ASSERT_TRUE(before - outbox.size() <= 10);
+    for (int i = 0; i < 13; ++i) link.tick();
+    TEST_ASSERT_EQUAL_UINT32(0, outbox.size());
+    TEST_ASSERT_EQUAL_UINT32(14, io.sequences.size());
+    for (uint32_t i = 0; i <= 12; ++i) TEST_ASSERT_EQUAL_UINT32(i, io.sequences[i + 1]);
+}
+
+void placeholderStaysOffline() {
+    FakeLink io;
+    io.wifi = false;
+    Outbox outbox;
+    Link link(io, outbox, true);
+    for (auto t : {0ULL, 9999ULL, 10000ULL, 20000ULL, 3610000ULL}) {
+        io.clock = t;
+        link.tick();
+    }
+    TEST_ASSERT_EQUAL_UINT32(4, io.reports);
+    TEST_ASSERT_EQUAL_UINT32(0, io.wifiStarts);
+    TEST_ASSERT_EQUAL_UINT32(0, io.mqttStarts);
+    TEST_ASSERT_EQUAL_UINT32(0, io.restarts);
+}
+
+void linkRestartsAfterSessionOutage() {
+    FakeLink io;
+    io.wifi = false;
+    Outbox outbox;
+    Link link(io, outbox, false);
+    link.tick();
+    TEST_ASSERT_EQUAL_UINT32(1, io.wifiStarts);
+    io.clock = 3599999;
+    link.tick();
+    TEST_ASSERT_EQUAL_UINT32(0, io.restarts);
+    io.clock = 3600000;
+    link.tick();
+    TEST_ASSERT_EQUAL_UINT32(1, io.restarts);
+}
+
+class FakeDht : public ISensor {
+public:
+    Readings read(bool first) override {
+        ++calls;
+        return dhtReadings(24, 35, works, first);
+    }
+    unsigned calls = 0;
+    bool works = false;
+};
+
+void samplerRetainsQualityAndSampleTime() {
+    FakeDht sensor;
+    Outbox outbox;
+    Sampler sampler(sensor, outbox);
+    sampler.tick(0, {false, 0});
+    TEST_ASSERT_EQUAL_UINT32(1, sensor.calls);
+    sampler.tick(2099, {false, 0});
+    TEST_ASSERT_EQUAL_UINT32(1, sensor.calls);
+    TEST_ASSERT_NULL(outbox.peek());
+    sensor.works = true;
+    sampler.tick(2100, synced);
+    TEST_ASSERT_EQUAL_UINT32(2, sensor.calls);
+    const auto* first = outbox.peek();
+    TEST_ASSERT_NOT_NULL(first);
+    TEST_ASSERT_EQUAL_UINT32(0, first->sequence);
+    TEST_ASSERT_TRUE(first->temperatureQuality == Quality::Uncertain);
+    TEST_ASSERT_TRUE(first->humidityQuality == Quality::Uncertain);
+    TEST_ASSERT_TRUE(first->synced);
+    TEST_ASSERT_EQUAL_INT64(synced.epochSeconds, first->epochSeconds);
+    TEST_ASSERT_TRUE(outbox.ack(0));
+    sensor.works = false;
+    sampler.tick(59999, synced);
+    TEST_ASSERT_EQUAL_UINT32(2, sensor.calls);
+    sampler.tick(60000, {false, 0});
+    sampler.tick(62100, {false, 0});
+    const auto* second = outbox.peek();
+    TEST_ASSERT_NOT_NULL(second);
+    TEST_ASSERT_EQUAL_UINT32(1, second->sequence);
+    TEST_ASSERT_FALSE(second->synced);
+    TEST_ASSERT_TRUE(second->temperatureQuality == Quality::SensorError);
+    TEST_ASSERT_TRUE(second->humidityQuality == Quality::SensorError);
+}
 }  // namespace
 
 int main() {
@@ -371,5 +528,10 @@ int main() {
     RUN_TEST(bootResetAndPersistentFailure);
     RUN_TEST(failedRepairPreservesOnlyValidSlot);
     RUN_TEST(bootReadbackAndSaturation);
+    RUN_TEST(linkAnnouncesBeforeDraining);
+    RUN_TEST(linkKeepsSampleUntilAck);
+    RUN_TEST(placeholderStaysOffline);
+    RUN_TEST(linkRestartsAfterSessionOutage);
+    RUN_TEST(samplerRetainsQualityAndSampleTime);
     return UNITY_END();
 }

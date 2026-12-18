@@ -20,7 +20,7 @@ using Readings = std::array<Reading, 2>;
 class ISensor {
 public:
     virtual ~ISensor() = default;
-    virtual Readings read() = 0;
+    virtual Readings read(bool firstReading) = 0;
 };
 
 }
