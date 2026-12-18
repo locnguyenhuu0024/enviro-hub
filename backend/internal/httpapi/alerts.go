@@ -119,5 +119,8 @@ func (a api) ackAlert(w http.ResponseWriter, r *http.Request) {
 		alertProblem(w, err)
 		return
 	}
+	if a.system.Hub != nil && event.AcknowledgedAt != nil {
+		a.system.Hub.Broadcast("alert", alertUpdate{"acked", event})
+	}
 	writeJSON(w, http.StatusOK, "application/json", event)
 }

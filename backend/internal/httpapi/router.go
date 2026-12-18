@@ -2,13 +2,17 @@ package httpapi
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/netip"
+	"path"
 	"strings"
+	"sync"
+	"time"
 
+	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/edge"
+	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/realtime"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/registry"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/store"
 )
@@ -35,6 +39,11 @@ type SystemOptions struct {
 	Version            string
 	TelegramConfigured bool
 	RuleEngine         ruleEngine
+	AllowedOrigins     []string
+	TrustedProxies     []netip.Prefix
+	WebDir             string
+	Limiter            *edge.Limiter
+	Hub                *realtime.Hub
 }
 
 type ruleEngine interface {
@@ -44,13 +53,14 @@ type ruleEngine interface {
 }
 
 type api struct {
-	store   apiStore
-	metrics registry.Metrics
-	system  SystemOptions
+	store      apiStore
+	metrics    registry.Metrics
+	system     SystemOptions
+	ruleWrites *sync.Mutex
 }
 
 func New(token string, store apiStore, metrics registry.Metrics, ping func(context.Context) error, mqttOpen func() bool, options ...SystemOptions) http.Handler {
-	a := api{store: store, metrics: metrics}
+	a := api{store: store, metrics: metrics, ruleWrites: new(sync.Mutex)}
 	if len(options) > 0 {
 		a.system = options[0]
 	}
@@ -90,10 +100,21 @@ func New(token string, store apiStore, metrics registry.Metrics, ping func(conte
 			Checks readinessChecks `json:"checks"`
 		}{status, checks})
 	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
-		problem(w, http.StatusNotFound, "Route not found")
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if !edge.ServeWeb(w, r, a.system.WebDir) {
+			problem(w, http.StatusNotFound, "Route not found")
+		}
 	})
-	return authenticate(mux, token)
+	limiter := a.system.Limiter
+	if limiter == nil {
+		limiter = edge.NewLimiter()
+	}
+	origins := make(edge.Origins, len(a.system.AllowedOrigins))
+	for _, origin := range a.system.AllowedOrigins {
+		origins[origin] = struct{}{}
+	}
+	proxy := edge.Proxy{Trusted: a.system.TrustedProxies}
+	return origins.CORS(authenticate(mux, edge.NewToken(token), proxy, limiter, a.system.Hub))
 }
 
 type readinessChecks struct {
@@ -101,14 +122,23 @@ type readinessChecks struct {
 	MQTT     bool `json:"mqtt"`
 }
 
-func authenticate(next http.Handler, token string) http.Handler {
-	expected := sha256.Sum256([]byte(token))
+func authenticate(next http.Handler, token edge.Token, proxy edge.Proxy, limiter *edge.Limiter, hub *realtime.Hub) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/v1/") {
-			scheme, supplied, separated := strings.Cut(r.Header.Get("Authorization"), " ")
-			actual := sha256.Sum256([]byte(supplied))
-			if token == "" || !separated || !strings.EqualFold(scheme, "Bearer") ||
-				subtle.ConstantTimeCompare(actual[:], expected[:]) != 1 {
+		if !edge.SafePath(r.URL.Path) {
+			problem(w, http.StatusNotFound, "Route not found")
+			return
+		}
+		if hub != nil && r.Method == http.MethodGet && r.URL.EscapedPath() == realtime.Path {
+			hub.ServeHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/v1/") || strings.HasPrefix(path.Clean(r.URL.Path), "/api/v1/") {
+			valid := token.MatchesBearer(r.Header.Get("Authorization"))
+			if retry := limiter.Attempt(proxy.ClientIP(r), valid, time.Now()); retry > 0 {
+				edge.RateLimited(w, retry)
+				return
+			}
+			if !valid {
 				w.Header().Set("WWW-Authenticate", "Bearer")
 				problem(w, http.StatusUnauthorized, "A valid bearer token is required")
 				return

@@ -59,3 +59,34 @@ bash infrastructure/scripts/e2e.sh
 ```
 
 Both tests create or reuse secrets/test.env with throwaway credentials and isolate node credentials from the normal secrets/nodes directory. The security test adds a test-only command publisher to exercise inbound command ACLs with a positive control. KEEP_STACK=1 leaves the test project and its credentials for inspection. To clean up a retained test project, use the printed credential directory, set TEST_NODE_DIR to that path relative to infrastructure/, and run Compose with both infrastructure/docker-compose.yml and infrastructure/compose.test.yml, --env-file secrets/test.env, and down -v. Then delete the retained test credential directory.
+
+## Phase 2
+
+Apply the operator-owned actions UO-01 through UO-04 in the
+[Phase 2 specification](../docs/agents/specs/2026-12-17-phase2-first-node-design.md#17-protected-configuration--environment-actions).
+
+- UO-01 documents the Phase 2 variables in the root `.env.example`.
+- UO-02 supplies local values in `.env`. Set `TELEGRAM_BOT_TOKEN` and
+  `TELEGRAM_CHAT_ID` together to enable Telegram. Create a bot and start
+  its chat before requesting a test notification. Leave both variables
+  unset to use in-app notifications alone. Keep `TELEGRAM_API_BASE_URL`
+  at its default in production. `APP_VERSION` optionally labels the build.
+- UO-03 passes the variables to the Compose backend. Set
+  `BACKEND_BIND_ADDR` to the intended LAN address when remote LAN
+  access is needed. The backend's internal listen address is
+  `HTTP_ADDR`, defaulting to port 8080. Use `CORS_ALLOWED_ORIGINS`
+  only for clients from other origins, for example
+  `http://localhost:5000` during Flutter development.
+- UO-04 maps the public HTTPS hostname to `http://<backend host>:8080`
+  in Cloudflare Tunnel. Publish the HTTP port through the tunnel.
+  Keep MQTT port 1883 on the trusted LAN. Set `TRUSTED_PROXY_CIDRS`
+  to the connector CIDRs as seen by the backend so forwarded client IPs
+  and the external HTTPS scheme are recognized.
+
+Run `flutter build web` from `app/`. Mount `app/build/web` read-only at
+`/srv/web` in the backend container and set `WEB_DIR=/srv/web`.
+Validate the Compose configuration with `config -q` and recreate
+the backend using the startup command above. Check that `/readyz`
+reports ready and that direct navigation to an app route loads the shell.
+Use the app's Settings to connect and send a Telegram test message when
+configured. The wire contract is in [Realtime stream](../protocol/realtime.md).

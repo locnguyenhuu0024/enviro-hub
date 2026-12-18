@@ -1,6 +1,6 @@
 # Task 08 — Realtime WebSocket and HTTP edge
 
-Status: READY
+Status: PASS
 Agent Role: implementation_executor
 Executor Class: E3
 Target Model: gpt-6.2-sol
@@ -18,11 +18,11 @@ Acceptance Criteria: AC-011, AC-012, AC-020 (docs part)
 
 Dispatch per decision D-019: direct `codex exec` with explicit `--model gpt-6.2-sol` and `-c model_reasoning_effort=medium`. The coordinator performs the pre/post `git status` scope check.
 
-Dispatch Route Status: PENDING
+Dispatch Route Status: UNVERIFIABLE
 Requested Model: gpt-6.2-sol
 Requested Effort: medium
-Observed Effective Model: PENDING
-Observed Effective Effort: PENDING
+Observed Effective Model: UNVERIFIABLE
+Observed Effective Effort: UNVERIFIABLE
 
 ## 2. Objective
 
@@ -81,13 +81,13 @@ See the RED/GREEN sections below and plan §7.
 
 ### RED
 Scenario/method: Tests first, observed failing: `/api/v1/devices` without a token after the exemption → must be 401; a disallowed origin preflight → no ACAO header; a spoofed `CF-Connecting-IP` from an untrusted peer → limiter keys on RemoteAddr; no auth frame within 5 s → close 4401; a slow client (never reads) → ingest broadcast call returns immediately and the client is closed with 4008; an out-of-order ingest (no `LatestAdvanced`) → no measurement broadcast; path traversal `/../` under WEB_DIR → 404.
-Actual: PENDING
-Status: PENDING
+Actual: Executor ran the T08 tests before implementation: exit 1 (`no required module provides package .../internal/realtime`); a behavioural replay against the original handlers also exited 1 (11th failure returned 401 instead of 429; stream upgrade rejected by REST bearer middleware with 401).
+Status: PASS
 
 ### GREEN
 Scenario/method: Allowed-origin preflight → 204 with headers; the 11th failure → 429 with Retry-After; WEB_DIR serves `index.html` and the SPA fallback; WebSocket: auth → `hello`, then ingest a newer message → `measurement` with seq = hello.seq + 1; a liveness transition at 3× interval broadcast; an engine fire → `alert`. `go test -race ./internal/realtime/... ./internal/edge/...` plus the full backend unit and integration suites; `bash infrastructure/scripts/security-test.sh` still passes.
-Actual: PENDING
-Status: PENDING
+Actual: Executor unit suite exit 0 (CORS, 11th failure 429, SPA fallback, traversal 404, header and first-message auth, 5 s 4401, shared 4429 lock, hello/measurement seq, liveness threshold, stalled subscriber 4008). Executor sandbox cannot reach Docker, so the coordinator ran outside it: `go build ./... && go vet ./...`, `go test -count=1 ./...`, `go test -count=1 -tags integration ./...` all ok (incl. task08 DB-backed ingest/alert broadcast tests); `go test -race -count=1` for realtime, edge, httpapi and `./...` in the `golang:1.27` container all ok; `cd protocol && go test ./...` ok; `bash infrastructure/scripts/security-test.sh` exit 0 (throwaway credentials, stack torn down).
+Status: PASS
 
 Verification ceiling: V3
 
@@ -95,7 +95,7 @@ Verification ceiling: V3
 
 Required: YES
 Exact build command: `cd backend && go build ./... && go vet ./...`
-Result: PENDING
+Result: PASS (coordinator rerun, exit 0)
 
 ## 10. Stop Conditions
 
@@ -104,4 +104,10 @@ If `go get github.com/gorilla/websocket@v1.5.3` cannot resolve (offline cache mi
 
 ## 11. Coordinator Audit
 
-PENDING
+Owning checkout: `D:\working\Ca Nhan\enviro-hub` @ `feature/phase2-first-node`, base HEAD `e46b775`.
+Attempts: 1 (COMPLETED; integration, race and security script deferred to the coordinator by prompt because the executor sandbox cannot reach Docker and the host has no cgo).
+Scope: PASS — changed paths: `backend/cmd/server/main.go`, `backend/internal/config/http.go`, `backend/internal/httpapi/{alert_rules,alerts,router,realtime}.go` + task08 tests, `backend/internal/{edge,realtime}/**`, `protocol/{openapi.yaml,realtime.md}`, `docs/adr/001{0,1}-*.md`, `infrastructure/README.md`. `go get github.com/gorilla/websocket@v1.5.3` produced no go.mod/go.sum diff (module already present, still marked `// indirect`; cosmetic, `go mod tidy` would drop the marker). No protected file touched. Stray root `go.work.sum` removed.
+Acceptance: AC-011 PASS (middleware order CORS → client IP → limiter-aware auth; allowlisted preflight 204 without token, no headers otherwise; CF-Connecting-IP only from TRUSTED_PROXY_CIDRS; 10 failures/10 min → 429 + Retry-After for 15 min, valid token also refused while locked, success does not reset; bounded LRU map of 4096; WEB_DIR static serving with SPA fallback, `no-cache` index, traversal rejected; Phase 1 behaviour when unset). AC-012 PASS (exact-path exemption; origin same-origin/allowlist else 403; header or first-message auth in 5 s, constant time; 4401/4429/4008; 32 clients; 4 KiB read limit; ping 25 s / read 60 s; envelope with per-process epoch and seq; 256 buffer, 10 s write deadline, publishers never touch sockets; measurement only on LatestAdvanced, liveness 10 s diff watcher, alert/alert_state from OnTransition, rule and acked broadcasts). AC-020 docs part PASS (realtime.md, ADR-0010/0011, infrastructure README Phase 2 section without secrets).
+Executor choices accepted: bounded coalescing worker for measurement broadcasts reusing the REST latest projection; rule writes serialized in-process so delete broadcasts carry the last version; capacity overflow returns 429 before upgrade; `resync_required` reuses the last delivered seq.
+Task buildability gate: PASS. Dispatch route compliance: UNVERIFIABLE (explicit gpt-6.2-sol/medium, D-019). Parent route inheritance: NO. Route assessment: FIT.
+Verdict: PASS

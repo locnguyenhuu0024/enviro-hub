@@ -4,6 +4,18 @@ info:
   version: "1.0.0"
 security: [{"bearerAuth":[]}]
 paths:
+  /api/v1/stream:
+    get:
+      summary: "Upgrade to the realtime WebSocket"
+      description: "Authenticate by bearer header or first WebSocket message. See realtime.md for origins, envelopes, and WebSocket close codes."
+      security:
+        - bearerAuth: []
+        - {}
+      responses:
+        "101": {"description":"Switching Protocols. A successful authentication is followed by a hello frame."}
+        "401": {"$ref":"#/components/responses/Unauthorized"}
+        "403": {"description":"Origin is neither same-origin nor on the allowlist."}
+        "429": {"$ref":"#/components/responses/TooManyRequests"}
   "/api/v1/devices":
     get:
       summary: "List devices with liveness"

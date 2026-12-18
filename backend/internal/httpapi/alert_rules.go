@@ -251,7 +251,12 @@ func (a api) createRule(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	a.ruleWrites.Lock()
 	rule, err := a.store.CreateAlertRule(r.Context(), input)
+	if err == nil {
+		a.broadcastRule("created", rule.ID, rule.Version)
+	}
+	a.ruleWrites.Unlock()
 	if err != nil {
 		alertProblem(w, err)
 		return
@@ -284,7 +289,12 @@ func (a api) updateRule(w http.ResponseWriter, r *http.Request) {
 	if a.system.RuleEngine != nil {
 		update = a.system.RuleEngine.UpdateRule
 	}
+	a.ruleWrites.Lock()
 	rule, err := update(r.Context(), id, *body.Version, input)
+	if err == nil {
+		a.broadcastRule("updated", rule.ID, rule.Version)
+	}
+	a.ruleWrites.Unlock()
 	if err != nil {
 		alertProblem(w, err)
 		return
@@ -301,7 +311,24 @@ func (a api) deleteRule(w http.ResponseWriter, r *http.Request) {
 	if a.system.RuleEngine != nil {
 		remove = a.system.RuleEngine.DeleteRule
 	}
-	if err := remove(r.Context(), id); err != nil {
+	// REST rule writes are serialized so a delete publishes the last version.
+	a.ruleWrites.Lock()
+	var version int
+	if a.system.Hub != nil {
+		rule, err := a.store.AlertRule(r.Context(), id)
+		if err != nil {
+			a.ruleWrites.Unlock()
+			alertProblem(w, err)
+			return
+		}
+		version = rule.Version
+	}
+	err := remove(r.Context(), id)
+	if err == nil {
+		a.broadcastRule("deleted", id, version)
+	}
+	a.ruleWrites.Unlock()
+	if err != nil {
 		alertProblem(w, err)
 		return
 	}

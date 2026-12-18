@@ -17,11 +17,13 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/alerting"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/config"
+	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/edge"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/httpapi"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/ingest"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/notify/telegram"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/platform/db"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/platform/mqtt"
+	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/realtime"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/registry"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/store"
 )
@@ -104,15 +106,27 @@ func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, httpCon
 		return err
 	}
 	s := store.New(pool)
+	limiter := edge.NewLimiter()
+	origins := make(edge.Origins, len(httpConfig.AllowedOrigins))
+	for _, origin := range httpConfig.AllowedOrigins {
+		origins[origin] = struct{}{}
+	}
+	hub := realtime.New(httpConfig.APIToken, origins, edge.Proxy{Trusted: httpConfig.TrustedProxies}, limiter)
+	defer hub.Close()
+	measurements := httpapi.NewMeasurementPublisher(s, hub, logger)
 	worker := telegram.New(s, telegramConfig, logger)
 	engine := alerting.New(s, nil, logger, telegramConfig.Configured())
 	engine.WakeTelegram = worker.Wake
+	engine.OnTransition = func(change store.AlertTransition) { httpapi.BroadcastAlertTransition(hub, change) }
 	stats := new(ingest.Stats)
 	h, err := ingest.New(s, stats, logger)
 	if err != nil {
 		return err
 	}
-	h.OnCommitted = func(nodeID string, _ store.IngestResult) { engine.Notify(nodeID) }
+	h.OnCommitted = func(nodeID string, result store.IngestResult) {
+		measurements.Committed(nodeID, result)
+		engine.Notify(nodeID)
+	}
 	metrics, err := registry.LoadMetrics()
 	if err != nil {
 		return err
@@ -124,7 +138,15 @@ func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, httpCon
 	defer client.Disconnect(250)
 
 	var alertWorkers sync.WaitGroup
-	alertWorkers.Add(2)
+	alertWorkers.Add(4)
+	go func() {
+		defer alertWorkers.Done()
+		measurements.Run(ctx)
+	}()
+	go func() {
+		defer alertWorkers.Done()
+		httpapi.WatchLiveness(ctx, s, hub, logger)
+	}()
 	go func() {
 		defer alertWorkers.Done()
 		engine.Run(ctx)
@@ -142,6 +164,8 @@ func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, httpCon
 		Addr: httpConfig.Addr,
 		Handler: httpapi.New(httpConfig.APIToken, s, metrics, pool.Ping, client.IsConnectionOpen, httpapi.SystemOptions{
 			Version: os.Getenv("APP_VERSION"), TelegramConfigured: telegramConfig.Configured(), RuleEngine: engine,
+			Hub: hub, Limiter: limiter, AllowedOrigins: httpConfig.AllowedOrigins,
+			TrustedProxies: httpConfig.TrustedProxies, WebDir: httpConfig.WebDir,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -171,6 +195,7 @@ func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, httpCon
 		case <-ctx.Done():
 			shutdownCtx, stop := context.WithTimeout(context.Background(), 10*time.Second)
 			defer stop()
+			hub.Close()
 			err := server.Shutdown(shutdownCtx)
 			if err != nil {
 				_ = server.Close()
