@@ -9,14 +9,17 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/alerting"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/config"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/httpapi"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/ingest"
+	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/notify/telegram"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/platform/db"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/platform/mqtt"
 	"github.com/locnguyenhuu0024/enviro-hub/backend/internal/registry"
@@ -37,7 +40,7 @@ func run(ctx context.Context, args []string, out, logs io.Writer) error {
 		return errors.New("usage: server serve | migrate up|down|status | node add|disable|list|reset-epoch")
 	}
 	var httpConfig config.HTTP
-	var telegram config.Telegram
+	var telegramConfig config.Telegram
 	switch args[0] {
 	case "serve":
 		if len(args) != 1 {
@@ -48,7 +51,7 @@ func run(ctx context.Context, args []string, out, logs io.Writer) error {
 		if err != nil {
 			return err
 		}
-		telegram, err = config.LoadTelegram()
+		telegramConfig, err = config.LoadTelegram()
 		if err != nil {
 			return err
 		}
@@ -86,11 +89,11 @@ func run(ctx context.Context, args []string, out, logs io.Writer) error {
 		return runNode(ctx, store.New(pool), args[1:], out)
 	default:
 		logger := slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: cfg.LogLevel}))
-		return serve(ctx, pool, logger, httpConfig, telegram.Configured())
+		return serve(ctx, pool, logger, httpConfig, telegramConfig)
 	}
 }
 
-func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, httpConfig config.HTTP, telegramConfigured bool) error {
+func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, httpConfig config.HTTP, telegramConfig config.Telegram) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if err := pool.Ping(ctx); err != nil {
@@ -101,12 +104,15 @@ func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, httpCon
 		return err
 	}
 	s := store.New(pool)
+	worker := telegram.New(s, telegramConfig, logger)
+	engine := alerting.New(s, nil, logger, telegramConfig.Configured())
+	engine.WakeTelegram = worker.Wake
 	stats := new(ingest.Stats)
 	h, err := ingest.New(s, stats, logger)
 	if err != nil {
 		return err
 	}
-	h.OnCommitted = func(string, store.IngestResult) {}
+	h.OnCommitted = func(nodeID string, _ store.IngestResult) { engine.Notify(nodeID) }
 	metrics, err := registry.LoadMetrics()
 	if err != nil {
 		return err
@@ -117,10 +123,25 @@ func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, httpCon
 	}
 	defer client.Disconnect(250)
 
+	var alertWorkers sync.WaitGroup
+	alertWorkers.Add(2)
+	go func() {
+		defer alertWorkers.Done()
+		engine.Run(ctx)
+	}()
+	go func() {
+		defer alertWorkers.Done()
+		worker.Run(ctx)
+	}()
+	defer func() {
+		cancel()
+		alertWorkers.Wait()
+	}()
+
 	server := &http.Server{
 		Addr: httpConfig.Addr,
 		Handler: httpapi.New(httpConfig.APIToken, s, metrics, pool.Ping, client.IsConnectionOpen, httpapi.SystemOptions{
-			Version: os.Getenv("APP_VERSION"), TelegramConfigured: telegramConfigured,
+			Version: os.Getenv("APP_VERSION"), TelegramConfigured: telegramConfig.Configured(), RuleEngine: engine,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

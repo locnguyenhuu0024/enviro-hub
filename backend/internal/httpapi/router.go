@@ -34,6 +34,13 @@ type apiStore interface {
 type SystemOptions struct {
 	Version            string
 	TelegramConfigured bool
+	RuleEngine         ruleEngine
+}
+
+type ruleEngine interface {
+	Notify(string)
+	UpdateRule(context.Context, int64, int, store.AlertRuleInput) (store.AlertRule, error)
+	DeleteRule(context.Context, int64) error
 }
 
 type api struct {

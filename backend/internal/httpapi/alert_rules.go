@@ -256,6 +256,9 @@ func (a api) createRule(w http.ResponseWriter, r *http.Request) {
 		alertProblem(w, err)
 		return
 	}
+	if a.system.RuleEngine != nil {
+		a.system.RuleEngine.Notify(rule.NodeID)
+	}
 	w.Header().Set("Location", "/api/v1/alert-rules/"+strconv.FormatInt(rule.ID, 10))
 	writeJSON(w, http.StatusCreated, "application/json", rule)
 }
@@ -277,7 +280,11 @@ func (a api) updateRule(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rule, err := a.store.UpdateAlertRule(r.Context(), id, *body.Version, input)
+	update := a.store.UpdateAlertRule
+	if a.system.RuleEngine != nil {
+		update = a.system.RuleEngine.UpdateRule
+	}
+	rule, err := update(r.Context(), id, *body.Version, input)
 	if err != nil {
 		alertProblem(w, err)
 		return
@@ -290,7 +297,11 @@ func (a api) deleteRule(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := a.store.DeleteAlertRule(r.Context(), id); err != nil {
+	remove := a.store.DeleteAlertRule
+	if a.system.RuleEngine != nil {
+		remove = a.system.RuleEngine.DeleteRule
+	}
+	if err := remove(r.Context(), id); err != nil {
 		alertProblem(w, err)
 		return
 	}

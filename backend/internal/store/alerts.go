@@ -38,7 +38,7 @@ type AlertQuery struct {
 	Limit         int
 }
 
-const alertColumns = `id, rule_id, rule_snapshot, node_id, sensor_key, metric_key, unit, state,
+const alertColumns = `id, rule_id, rule_snapshot - '_telegram', node_id, sensor_key, metric_key, unit, state,
  triggered_at, trigger_value, trigger_effective_at, resolved_at, resolution, resolve_value,
  data_stale_since, acknowledged_at, revision`
 

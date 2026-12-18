@@ -1,4 +1,4 @@
-# ADR 0009 — Alert rule data and API
+# ADR 0009 - Alert rules and engine
 
 PostgreSQL stores alert rules, per-sensor states, historical events and a Telegram
 delivery outbox. A rule names the node and optionally a sensor key. A null sensor
@@ -25,3 +25,24 @@ The API exposes metric metadata and aggregates numeric measurements into
 epoch-aligned buckets per sensor. Sensor errors contribute only to the bucket's
 error count. The Telegram test route queues a pending delivery when configured.
 Credentials stay in process configuration.
+
+The engine evaluates a node after committed ingest and rescans all rules every
+15 seconds. It rebuilds each dwell run from stored samples in effective-time order.
+The newest valid sample's receipt time determines freshness. Sensor errors and
+gaps longer than three sample intervals break runs. Late samples can fill a firing
+run. Recovery requires a fresh run of readings received in order after the event
+opened. An event that loses fresh data stays open and queues one stale delivery.
+Restarting the engine reloads the persisted state and open event before evaluating.
+
+Each evaluation commits event and state changes with their outbox entries.
+Transition callbacks run after commit. Threshold and duration changes preserve the
+open event. Moving a rule to another series resolves its old events in the rule
+update transaction. Scope changes, disables, and deletes resolve in-app only.
+
+The Telegram worker polls the outbox every five seconds and on wake. A claim
+leases a row for delivery and can be reclaimed after a worker exits. A crash
+between Telegram's acceptance and the database update can produce a duplicate.
+The worker honors rate limits and backs off on transient failures. When Telegram
+is unavailable by configuration, deliveries are recorded as suppressed. The
+outbox stores error codes and the transition data needed to render Vietnamese
+messages using the Asia/Ho_Chi_Minh time zone.
