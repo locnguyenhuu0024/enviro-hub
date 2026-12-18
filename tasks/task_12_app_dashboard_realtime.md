@@ -9,7 +9,7 @@ Target Route: gpt-6.2-sol / medium
 Route Binding: EXPLICIT
 Parent Route Inheritance: FORBIDDEN
 Specification: `docs/agents/specs/2026-12-17-phase2-first-node-design.md`
-Plan: `docs/agents/plans/2026-12-17-phase2-first-node.md`
+Plan: `docs/agents/plans/2026-12-17-phase2-first-node.md` (r2)
 Plan Steps: P12
 Requirements: REQ-014 (plus REQ-013/016 applied)
 Acceptance Criteria: AC-015, AC-017
@@ -28,13 +28,13 @@ Observed Effective Effort: PENDING
 
 Build Overview, Device detail and History screens and the realtime client (WebSocket per `protocol/realtime.md` with snapshot, merge, gap detection and lifecycle).
 
-Done when: RED-009 then GREEN-009 proven; the macOS integration test against the local stack passes; build gate PASS.
+Done when: RED-009 then GREEN-009 proven; the macOS integration test is written (run PENDING_MAC, plan r2); build gate PASS.
 
 ## 3. Preconditions
 
 Predecessors: T08 = PASS, T11 = PASS
 Required decisions: D-001..D-020, C-001..C-011 (decision ledger).
-Environment: Flutter 3.47.x on PATH; Xcode; Chrome. Docker running for the integration test. Missing toolchain => BLOCKED_ENVIRONMENT.
+Environment: Flutter 3.47.x on PATH; Chrome. (r2: Xcode-dependent steps are PENDING_MAC, see §12.) Docker running for the local stack. Missing toolchain => BLOCKED_ENVIRONMENT.
 
 ## 4. Allowed Scope
 
@@ -80,7 +80,7 @@ Actual: PENDING
 Status: PENDING
 
 ### GREEN
-Scenario/method: Unit and widget tests green with a fake realtime source; `flutter test integration_test -d macos` green against the local stack (AC-017 live part); build gates pass.
+Scenario/method: Unit and widget tests green with a fake realtime source; `flutter test integration_test -d macos` against the local stack (AC-017 live part) — r2: PENDING_MAC; build gates pass.
 Actual: PENDING
 Status: PENDING
 
@@ -89,7 +89,7 @@ Verification ceiling: V2
 ### Task Buildability Gate
 
 Required: YES
-Exact build command: `cd app && flutter analyze && flutter build web && flutter build macos --debug && flutter build ios --simulator --no-codesign`
+Exact build command (r2): `cd app && flutter analyze && flutter test && flutter build web` (PENDING_MAC: `flutter build macos --debug && flutter build ios --simulator --no-codesign`)
 Result: PENDING
 
 ## 10. Stop Conditions
@@ -99,3 +99,9 @@ Return BLOCKED when repository evidence contradicts the contract, a decision is 
 ## 11. Coordinator Audit
 
 PENDING
+
+## 12. Coordinator Clarifications (plan r2, 2026-12-18; precedence: decision ledger > spec > this section > task body)
+
+- CL-r2-1: Plan `PLAN-20261217-phase2-first-node-r2` (user-approved 2026-12-18) applies. Owning checkout is the Windows checkout. Environment: Flutter 3.47.5 / Dart 3.13.4, Chrome, Docker Desktop; no Xcode.
+- CL-r2-2: Build gate on this host is `cd app && flutter analyze && flutter test && flutter build web`. `flutter build macos --debug`, `flutter build ios --simulator --no-codesign` and `flutter test integration_test -d macos` are PENDING_MAC: still write the integration test (and keep platform code macOS/iOS-correct), but do not run them; report them under `checks` as PENDING_MAC. Do not create a `windows/` platform folder.
+- CL-r2-3: On Windows, `flutter pub get` may rewrite `app/macos/Flutter/GeneratedPluginRegistrant.swift` with CRLF line endings only. If its content is unchanged, restore it with no content change; never edit it by hand.

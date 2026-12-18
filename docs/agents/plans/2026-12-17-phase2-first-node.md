@@ -1,12 +1,12 @@
 # Implementation Plan: Phase 2 — First node and UI
 
-Status: APPROVED
+Status: APPROVED (r3, approved by the user 2026-12-18)
 Date: 2026-12-17
 Tier: L
 Specification: `docs/agents/specs/2026-12-17-phase2-first-node-design.md`
 Decision Ledger: `docs/agents/decisions/2026-12-17-phase2-first-node-decisions.md`
-Plan ID: `PLAN-20261217-phase2-first-node-r1`
-Owning checkout: `/Users/locnguyen/projects/enviro-hub` @ `feature/phase2-first-node` (base `8b794af`)
+Plan ID: `PLAN-20261217-phase2-first-node-r3` (supersedes `-r2` and `-r1`; tasks T06, T07, T08, T09, T10, T11 were executed and audited under r1/r2 with unchanged contracts)
+Owning checkout: `D:\working\Ca Nhan\enviro-hub` (Windows) @ `feature/phase2-first-node` (base `8b794af`). Moved from `/Users/locnguyen/projects/enviro-hub` (macOS) with user confirmation on 2026-12-18, from T07 onwards.
 
 ## 1. Objective
 
@@ -19,6 +19,7 @@ Implements: REQ-001…REQ-016. Acceptance: AC-001…AC-020.
   - Go 1.27.1, Docker 29.8.2 (OrbStack), Flutter 3.47.5, Xcode 27, PlatformIO 6.2.0: present.
   - Android toolchain has a `flutter doctor` warning, so the APK build is best-effort.
   - The Codex CLI is present for dispatch.
+  - r2 (Windows owning checkout): Go 1.27.5, Docker Desktop 29.10.2, Flutter 3.47.5 (Dart 3.13.4), PlatformIO Core 6.2.0, MinGW-w64 gcc 16.2, Chrome. No Xcode, no Android toolchain, no Visual Studio C++ workload, no cgo for `go test -race` on the host (race runs in the official `golang:1.27` container).
 - Repository: clean tree on `feature/phase2-first-node`, apart from these planning artifacts.
 
 ## 3. Repository Impact
@@ -77,7 +78,7 @@ P11 (app foundation) ───────────────────�
 
 Execution order (CCB v0.10 allows one writer per checkout, so execution is serial):
 
-**T06 → T09 → T11 → T07 → T08 → T10 → T12 → T13**
+**T06 → T09 → T11 → T07 → T08 → T10 → T08b → T12 → T13** (r3 inserts T08b, D-021)
 
 The three foundation tasks run first, so a failure in any stack surfaces early.
 
@@ -140,8 +141,8 @@ Detailed executor contracts live in the task files. In summary:
 | TEST-003 | AC-005, 006, 010 | unit + integration | `cd backend && go build ./... && go vet ./... && go test ./... && go test -tags integration ./...` |
 | TEST-004 | AC-007, 008 | unit + integration + race | TEST-003 + `go test -race ./internal/alerting/... ./internal/notify/...` |
 | TEST-005 | AC-011, 012 | unit + integration + race | TEST-003 + `go test -race ./internal/realtime/... ./internal/edge/...` |
-| TEST-006 | AC-013, 014, 016, 018 | unit/widget/build | `cd app && flutter analyze && flutter test && flutter build web && flutter build macos --debug && flutter build ios --simulator --no-codesign` (+ `flutter build apk --debug`, best-effort) |
-| TEST-007 | AC-015, 017 | integration (macOS) | `cd app && flutter test integration_test -d macos --dart-define=ENVIROHUB_URL=... --dart-define=ENVIROHUB_TOKEN=...`, against a stack started by the test script (token not printed) |
+| TEST-006 | AC-013, 014, 016, 018 | unit/widget/build | r2 on Windows: `cd app && flutter analyze && flutter test && flutter build web`. `flutter build macos --debug && flutter build ios --simulator --no-codesign` (+ `flutter build apk --debug`, best-effort) become PENDING_MAC for T12/T13 |
+| TEST-007 | AC-015, 017 | integration (macOS; r2: PENDING_MAC — written by the executor, run on a Mac before merging to `main`) | `cd app && flutter test integration_test -d macos --dart-define=ENVIROHUB_URL=... --dart-define=ENVIROHUB_TOKEN=...`, against a stack started by the test script (token not printed) |
 | TEST-008 | Phase 1 regression | integration | `bash infrastructure/scripts/security-test.sh && bash infrastructure/scripts/e2e.sh` (final integration) |
 | TEST-009 | AC-019 | E2E | Coordinator-run simulator plus a short-duration rule. Fake Telegram via `TELEGRAM_API_BASE_URL`. Needs UO-03; otherwise reported as pending. |
 
@@ -197,10 +198,11 @@ The plan has 8 tasks, above the Tier-L target of 2–5. Justification: three ind
 | T06 | P06 | REQ-005/006/009, AC-005/006/010 | — | E3 Sol/medium | `backend/internal/{store,ingest,httpapi,config}/**`, `backend/migrations/0000{3,4}_*.sql`, `backend/cmd/server/**`, `protocol/openapi.yaml`, `docs/adr/0009-*` |
 | T07 | P07 | REQ-007/008, AC-007/008 | T06 | E4 Sol/high | `backend/internal/{alerting,notify}/**`, `backend/internal/store/alerts*.go`, `backend/cmd/server/**`, `docs/adr/0009-*` |
 | T08 | P08 | REQ-010/011, AC-011/012 | T06, T07 | E3 Sol/medium | `backend/internal/{realtime,edge}/**`, `backend/internal/{httpapi,config,alerting}/**` (wiring), `backend/cmd/server/**`, `backend/go.mod`, `backend/go.sum` (go get only), `protocol/realtime.md`, `protocol/openapi.yaml`, `docs/adr/001{0,1}-*`, `infrastructure/README.md` |
+| T08b | P08 (r3) | REQ-011, REQ-014 (D-021), AC-012 | T08 | E2 Sol/low | `backend/internal/realtime/**`, `backend/internal/httpapi/*stream*_test.go`, `protocol/realtime.md`, `docs/adr/0010-realtime.md` |
 | T09 | P09 | REQ-001..004 (logic), AC-001..003 | — | E3 Sol/medium | `firmware/**` (core, test, skeleton), `protocol/fixtures/valid/*__fw-*.json` |
 | T10 | P10 | REQ-002/004, AC-001/004 | T09 | E4 Sol/high | `firmware/**` |
 | T11 | P11 | REQ-012/013/016, AC-013/014/018 | — | E3 Sol/medium | `app/**` |
-| T12 | P12 | REQ-014, AC-015/017 | T08, T11 | E3 Sol/medium | `app/**` |
+| T12 | P12 | REQ-014, AC-015/017 | T08, T08b, T11 | E3 Sol/medium | `app/**` |
 | T13 | P13 | REQ-015, AC-016/017 | T07, T12 | E2 Sol/low | `app/**` |
 
 ### Task Buildability Plan
@@ -210,11 +212,12 @@ The plan has 8 tasks, above the Tier-L target of 2–5. Justification: three ind
 | T06 | YES | backend module | `cd backend && go build ./... && go vet ./...` | self-contained |
 | T07 | YES | backend module | same | self-contained |
 | T08 | YES | backend module | same | self-contained |
+| T08b | YES | backend module | same | self-contained |
 | T09 | YES | firmware project | `cd firmware && pio run -e drybox_esp8266 -e drybox_esp32 && pio test -e native` | self-contained (minimal `main.cpp` stub that compiles) |
 | T10 | YES | firmware project | same | self-contained |
 | T11 | YES | app | `cd app && flutter analyze && flutter build web && flutter build macos --debug && flutter build ios --simulator --no-codesign` | self-contained |
-| T12 | YES | app | same | self-contained |
-| T13 | YES | app | same | self-contained |
+| T12 | YES | app | r2: `cd app && flutter analyze && flutter test && flutter build web` (macOS/iOS builds PENDING_MAC) | self-contained |
+| T13 | YES | app | r2: same as T12 | self-contained |
 
 ## 14. Completion Gate
 
@@ -228,9 +231,12 @@ The plan has 8 tasks, above the Tier-L target of 2–5. Justification: three ind
 - [ ] final diff matches approved scope
 - [ ] no protected configuration file read or modified by an agent outside D-020
 - [ ] UO-01…05 reported
+- [ ] r2 PENDING_MAC items run on a Mac before merging to `main`: `flutter build macos --debug`, `flutter build ios --simulator --no-codesign`, TEST-007 (`flutter test integration_test -d macos`) for T12 and T13
 
 ## 15. Change Log
 
 | Revision | Change | Reason |
 |---|---|---|
 | r1 | Initial plan | Phase 2 planning |
+| r3 | Adds D-021 (application-level ping/pong on `/api/v1/stream`) and task T08b (E2 Sol/low) before T12; T12 depends on T08b. | T12 attempt 1 BLOCKED: browsers cannot observe control pings; approved by the user 2026-12-18 |
+| r2 | Owning checkout moved to Windows; T12/T13 build gate becomes `flutter analyze && flutter test && flutter build web`; macOS/iOS builds and the macOS integration test (TEST-007, AC-017 live part) become PENDING_MAC, run on a Mac before merge. Code scope, ACs, executor routes unchanged. | Windows host has no Xcode; approved by the user 2026-12-18 |

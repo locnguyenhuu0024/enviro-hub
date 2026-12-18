@@ -82,12 +82,17 @@ func (h *Hub) Broadcast(kind string, data any) {
 		if !subscribed {
 			continue
 		}
-		select {
-		case client.queue <- event:
-		default:
-			h.clients[client] = false
-			close(client.overflow)
-		}
+		h.enqueueLocked(client, event)
+	}
+}
+
+// enqueueLocked requires h.mu and an active subscription.
+func (h *Hub) enqueueLocked(client *subscriber, event Envelope) {
+	select {
+	case client.queue <- event:
+	default:
+		h.clients[client] = false
+		close(client.overflow)
 	}
 }
 
@@ -200,9 +205,24 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		defer close(readerDone)
 		for {
-			if _, _, err := conn.ReadMessage(); err != nil {
+			kind, payload, err := conn.ReadMessage()
+			if err != nil || conn.SetReadDeadline(time.Now().Add(readTimeout)) != nil {
 				return
 			}
+			if kind != websocket.TextMessage {
+				continue
+			}
+			var message struct {
+				Type string `json:"type"`
+			}
+			if json.Unmarshal(payload, &message) != nil || message.Type != "ping" {
+				continue
+			}
+			h.mu.Lock()
+			if h.clients[client] {
+				h.enqueueLocked(client, h.envelope("pong", json.RawMessage(`{}`)))
+			}
+			h.mu.Unlock()
 		}
 	}()
 	defer func() { _ = conn.Close(); <-readerDone }()

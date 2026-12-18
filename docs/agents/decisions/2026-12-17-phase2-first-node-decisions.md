@@ -94,6 +94,15 @@ Decision:
 - `app/pubspec.yaml`/`pubspec.lock` may change only through `flutter pub add` of the packages listed in the spec §9.
 - All other pre-existing configuration stays user-owned. That includes `infrastructure/docker-compose.yml`, `.env.example`, `.env`, `backend/Dockerfile`, the root `.gitignore`, `go.work` and the mosquitto files.
 
+### D-021 — Application-level ping/pong on the realtime stream (user-approved 2026-12-18)
+Context: T12 attempt 1 found that browsers cannot observe WebSocket control pings, so a web client cannot apply the REQ-014 rule "silence longer than 2 × heartbeat triggers a reconnect" without reconnecting healthy quiet sockets.
+Decision:
+- After authentication, a client may send the text frame `{"type":"ping"}`. The server answers that client only with an envelope `{"v":1,"type":"pong","epoch":E,"seq":S,"ts":"...Z","data":{}}`, where `S` is the current per-process sequence (the last allocated broadcast seq, as for `hello`); a pong never increments `seq`.
+- The pong is queued in the client's ordered outbound queue under the same lock as broadcasts, so every broadcast with seq ≤ S that the client should receive precedes it. A client whose last seen seq is lower than `pong.seq` has a gap and reloads its snapshot.
+- Any inbound application frame from an authenticated client also extends the 60 s read deadline. Other inbound types remain ignored. Control ping/pong keepalive is unchanged.
+- Clients send `ping` every `heartbeat_sec`; any server message (including `pong`) resets the client silence timer.
+Impacts: REQ-011, REQ-014; `protocol/realtime.md`; ADR-0010; new task T08b before T12.
+
 ## Coordinator technical choices (non-product; approved with the plan)
 
 - C-001: Quality semantics shared by firmware and the rule engine: `good`, `uncertain` and `out_of_range` values are evaluated by rules. `sensor_error` (null value) counts as missing data, never as normal.
@@ -116,3 +125,4 @@ Decision:
 |---|---|---|
 | r1 | Initial ledger | Phase 2 planning |
 | r2 | Added C-012 | T09 boot-counter contract gap |
+| r3 | Added D-021 (application-level ping/pong) | T12 attempt 1 BLOCKED on browser-invisible control pings; user-approved 2026-12-18 |
